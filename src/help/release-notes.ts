@@ -11,6 +11,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
     date: "2026-11-28",
     changes: [
+      "A student's grade in the Gradebook now opens wider, and you can drag its left edge to make it wider or narrower; it remembers your width. What you edit comes first (a dispute to answer, then the score and why you changed it), with where it stands in Canvas beside it. How the AI graded it (one line per part, click one for the reasons), what the student was told, and the conversation fold below. Esc closes it.",
       "In the Gradebook, a disputed grade now shows a red \"Disputed\" mark on a tinted square, in place of \"In Canvas\" or \"Not sent\", until you answer it. The assignment's column says how many are disputed, and pressing the \"disputed\" (or \"not in Canvas\") button at the top now shows only the students and assignments that have one, so none hides off to the side.",
     ],
   },

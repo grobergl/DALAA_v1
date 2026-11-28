@@ -1,5 +1,7 @@
-import { X } from "@phosphor-icons/react/dist/ssr";
+import { CaretRight, X } from "@phosphor-icons/react/dist/ssr";
+import { cookies } from "next/headers";
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { LocalTime } from "@/components/local-time";
 import { db } from "@/db/client";
 import type { Actor } from "@/db/scope";
@@ -10,6 +12,8 @@ import type { CanvasState } from "@/results/gradebook";
 import { getResult } from "@/results/store";
 import { screensFor } from "@/tools/screens";
 import { DisputeForm, ScoreForm } from "./score-forms";
+import { PanelFrame } from "./panel-frame";
+import { PANEL_WIDTH_COOKIE, panelWidth } from "./panel-width";
 import { SCORE_ERRORS } from "./score-errors";
 import { gradebookPath, insightsPath } from "./view";
 
@@ -25,10 +29,12 @@ const pts = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
 type Query = Record<string, string | string[] | undefined>;
 
 /**
- * One student's grade, opened beside the Gradebook (D-046): where it stands
- * with Canvas, the score to change with a reason (or a dispute to answer),
- * the grader's breakdown, and the whole conversation. Up and down the same
- * assignment's column without leaving the page.
+ * One student's grade, opened beside the Gradebook (D-046). What a teacher
+ * edits comes first: a dispute to answer, then the score with its reason and
+ * where it stands with Canvas. How the AI graded it, what the student was
+ * told, and the conversation fold below (Nathan, 2026-11-28: "too
+ * overwhelming"). Up and down the same assignment's column without leaving
+ * the page; the panel is as wide as the teacher last dragged it.
  */
 export async function GradePanel({
   actor,
@@ -53,7 +59,7 @@ export async function GradePanel({
 }) {
   const attempt = await getTaughtAttempt(db(), actor, attemptId);
   if (!attempt || attempt.courseId !== courseId) return null;
-  const [result, dispute] = await Promise.all([getResult(db(), attempt.id), latestDispute(db(), attempt.id)]);
+  const [result, dispute, jar] = await Promise.all([getResult(db(), attempt.id), latestDispute(db(), attempt.id), cookies()]);
   const Transcript = screensFor(attempt.tool)?.transcript;
   const fromInsights = q.from === "insights";
   const place = { assignment: assignment ?? undefined, from: fromInsights ? "insights" : undefined };
@@ -74,10 +80,7 @@ export async function GradePanel({
     <>
       {/* The grid stays behind; clicking outside the panel closes it. */}
       <Link href={close} scroll={false} aria-label="Close" className="fixed inset-0 z-40 bg-black/25" />
-      <aside
-        aria-labelledby="panel-title"
-        className="fixed inset-y-0 right-0 z-50 flex w-[min(44rem,100vw)] flex-col overflow-y-auto border-l border-border bg-bg shadow-2xl"
-      >
+      <PanelFrame initialWidth={panelWidth(jar.get(PANEL_WIDTH_COOKIE)?.value)} closeHref={close} labelledBy="panel-title">
         <header className="sticky top-0 z-10 flex flex-col gap-2 border-b border-border bg-surface px-5 py-3">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
@@ -113,13 +116,18 @@ export async function GradePanel({
           )}
         </header>
 
-        <div className="flex flex-col gap-5 px-5 py-4">
-          <CanvasLine canvas={canvas} lastSent={lastSent} linked={linked} />
-
-          <section id={attempt.id} className="flex scroll-mt-4 flex-col gap-3 rounded-panel border border-border bg-surface px-4 py-4" aria-labelledby="panel-grade">
-            <h3 id="panel-grade" className="font-bold">
-              Grade
-            </h3>
+        <div className="flex flex-col gap-4 px-5 py-4">
+          <section
+            id={attempt.id}
+            className={`flex scroll-mt-4 flex-col gap-3 rounded-panel border bg-surface px-4 py-4 ${dispute?.status === "open" ? "border-danger/50" : "border-border"}`}
+            aria-labelledby="panel-grade"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 id="panel-grade" className="font-bold">
+                {dispute?.status === "open" ? "Disputed grade" : "Grade"}
+              </h3>
+              <CanvasBadge canvas={canvas} lastSent={lastSent} linked={linked} />
+            </div>
             {!graded || !scored ? (
               <p className="text-muted">
                 {result?.status === "failed" ? "Grading didn't finish." : attempt.status === "completed" ? "Being graded." : "Not graded yet: they haven't finished."}
@@ -153,49 +161,71 @@ export async function GradePanel({
                     {dispute.response && <> You answered: &ldquo;{dispute.response}&rdquo;</>}
                   </p>
                 )}
-                <p className="max-w-[65ch]">{graded.feedback}</p>
-                <ResultBreakdown result={graded} raised="Points they raised" />
               </>
             )}
           </section>
 
-          <section className="flex min-w-0 flex-col gap-3" aria-labelledby="panel-conversation">
-            <h3 id="panel-conversation" className="font-bold">
-              Conversation
-            </h3>
-            <p className="text-sm text-muted">
-              Started <LocalTime value={attempt.startedAt} />
-              {attempt.completedAt ? (
-                <>
-                  {" "}· Ended <LocalTime value={attempt.completedAt} />
-                  {attempt.endedBy && `: ${ENDED[attempt.endedBy]}`}
-                </>
-              ) : (
-                " · Still in progress"
-              )}
-            </p>
+          {graded && (
+            <>
+              <Fold title="How the AI graded it" note={`${pts.format(graded.score)} of ${pts.format(graded.maxScore)}`} open>
+                <ResultBreakdown result={graded} raised="Points they raised" folded />
+              </Fold>
+              <Fold title="What the student was told">
+                <p className="max-w-[65ch]">{graded.feedback}</p>
+              </Fold>
+            </>
+          )}
+
+          <Fold
+            title="Conversation"
+            note={
+              <>
+                Started <LocalTime value={attempt.startedAt} style="day" />
+                {attempt.completedAt ? (attempt.endedBy ? ` · ${ENDED[attempt.endedBy]}` : "") : " · still in progress"}
+              </>
+            }
+          >
             {Transcript ? <Transcript attempt={attempt} /> : <p className="text-muted">This activity has no conversation to show.</p>}
-          </section>
+          </Fold>
         </div>
-      </aside>
+      </PanelFrame>
     </>
   );
 }
 
-/** Where this grade stands with Canvas, in a sentence that can't be misread. */
-function CanvasLine({ canvas, lastSent, linked }: { canvas: CanvasState; lastSent: number | null; linked: boolean }) {
-  if (!linked) return <p className="rounded-control bg-subtle px-3 py-2 text-sm">This course isn&apos;t connected to Canvas, so this grade stays in DALAA.</p>;
-  const style = {
-    in_canvas: "border-success/40 bg-success/10 text-success",
-    not_sent: "border-warn-text/30 bg-warn-soft text-warn-text",
-    changed: "border-warn-text/30 bg-warn-soft text-warn-text",
-    none: "border-border bg-subtle text-muted",
-  }[canvas];
-  const text = {
-    in_canvas: `In Canvas: Canvas has this score (${lastSent === null ? "" : pts.format(lastSent)}).`,
-    not_sent: "Not in Canvas yet. Use Send in this assignment's column when you're ready.",
-    changed: `Changed since you sent it: Canvas still has ${lastSent === null ? "the old score" : pts.format(lastSent)}. Send again to update it.`,
-    none: "Nothing to send to Canvas until it's graded.",
-  }[canvas];
-  return <p className={`rounded-control border px-3 py-2 text-sm font-medium ${style}`}>{text}</p>;
+/** A section that folds: its title and a one-line note always show; the rest opens on a click. */
+function Fold({ title, note, open = false, children }: { title: string; note?: ReactNode; open?: boolean; children: ReactNode }) {
+  return (
+    <details open={open} className="group/fold rounded-panel border border-border bg-surface">
+      <summary className="flex cursor-pointer list-none flex-wrap items-baseline gap-x-3 gap-y-1 rounded-panel px-4 py-3 hover:bg-subtle [&::-webkit-details-marker]:hidden">
+        <CaretRight size={14} weight="bold" aria-hidden className="shrink-0 self-center text-muted transition-transform group-open/fold:rotate-90" />
+        <h3 className="font-bold">{title}</h3>
+        {note && <span className="text-sm text-muted">{note}</span>}
+      </summary>
+      <div className="flex min-w-0 flex-col gap-3 border-t border-border px-4 py-4">{children}</div>
+    </details>
+  );
+}
+
+/** Where this grade stands with Canvas, beside the score: short on the badge, the whole sentence on hover and to screen readers. */
+function CanvasBadge({ canvas, lastSent, linked }: { canvas: CanvasState; lastSent: number | null; linked: boolean }) {
+  const sent = lastSent === null ? null : pts.format(lastSent);
+  const [style, short, full] = !linked
+    ? ["border-border bg-subtle text-muted", "Not connected to Canvas", "This course isn't connected to Canvas, so this grade stays in DALAA."]
+    : {
+        in_canvas: ["border-success/40 bg-success/10 text-success", sent ? `In Canvas: ${sent}` : "In Canvas", "Canvas has this score."],
+        not_sent: ["border-warn-text/30 bg-warn-soft text-warn-text", "Not in Canvas yet", "Use Send to Canvas at the top of this assignment's column when you're ready."],
+        changed: [
+          "border-warn-text/30 bg-warn-soft text-warn-text",
+          sent ? `Changed: Canvas has ${sent}` : "Changed since sent",
+          "You changed it after sending. Send again at the top of the column to update Canvas.",
+        ],
+        none: ["border-border bg-subtle text-muted", "Nothing to send yet", "Nothing to send to Canvas until it's graded."],
+      }[canvas];
+  return (
+    <span title={full} className={`rounded-full border px-2.5 py-0.5 text-xs font-bold ${style}`}>
+      {short}
+      <span className="sr-only">. {full}</span>
+    </span>
+  );
 }
