@@ -75,7 +75,7 @@ export function Histogram({ scores }: { scores: readonly number[] }) {
   const most = Math.max(1, ...counts);
   const said = BANDS.map((b, i) => `${b.label}: ${counts[i]}`).join(", ");
   return (
-    <div role="img" aria-label={`Scores: ${said}.`} className="grid grid-cols-5 items-end gap-2 sm:gap-3">
+    <div role="img" aria-label={`Scores: ${said}.`} className="grid items-end gap-1 sm:gap-3" style={{ gridTemplateColumns: `repeat(${BANDS.length}, minmax(0, 1fr))` }}>
       {BANDS.map((b, i) => (
         <div key={b.label} className="flex min-w-0 flex-col items-center gap-1">
           <span className="text-sm font-bold tabular-nums">{counts[i]}</span>
@@ -85,7 +85,7 @@ export function Histogram({ scores }: { scores: readonly number[] }) {
               style={{ height: `${counts[i] === 0 ? 0 : Math.max(6, (counts[i] / most) * 100)}%` }}
             />
           </div>
-          <span className="text-xs whitespace-nowrap text-muted">{b.label}</span>
+          <span className="text-center text-xs leading-tight text-muted">{b.label}</span>
         </div>
       ))}
     </div>
@@ -252,20 +252,24 @@ export function TakeawayRow({
   of,
   quoteHref,
   nameOf,
+  bar,
 }: {
   item: BriefItem;
   of: number;
   quoteHref: (attemptId: string) => string;
   nameOf: (attemptId: string) => string | null;
+  /** A bar for how many it covers, in the panel's color. */
+  bar?: "accent" | "warn";
 }) {
   return (
-    <li className="flex flex-col gap-1 border-b border-border py-3 last:border-b-0">
+    <li className="flex flex-col gap-1 border-b border-border py-3 first:pt-0 last:border-b-0 last:pb-0">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4">
         <span className="font-bold break-words">{item.title}</span>
         <span className="text-sm text-muted tabular-nums">
           {item.students} of {of}
         </span>
       </div>
+      {bar && <Bar percent={share(item.students, of)} tone={bar} />}
       <p className="max-w-[75ch] text-sm break-words">{item.detail}</p>
       {item.quotes.length > 0 && (
         <details className="text-sm">

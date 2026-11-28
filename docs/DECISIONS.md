@@ -395,6 +395,12 @@ for class from what students said; grading and Canvas come second.
   activity work" (its numbers are in the summary line).
   **Never "reteach"** on any screen: it suggests the teacher taught it wrong.
   Say where students got stuck.
+  Same day, Nathan: "more like a dashboard, not a narrative." The page is
+  number tiles across the top (finished, average, typical time, typical
+  messages, what most got stuck on), then panels side by side: where students
+  got stuck beside how chats ended and the rubric; strong ideas, what students
+  asked and questions to raise; score spread and key points; Ask at the
+  bottom. Nothing is folded away; Get insights / Refresh sits top right.
 
 ### D-036 · Students see their goal and what they're graded on; a Study Chat is three steps
 *2026-11-13, Nathan* (feedback abf69c71, ae27bc44).
