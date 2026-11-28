@@ -380,6 +380,21 @@ for class from what students said; grading and Canvas come second.
   text in front of it doesn't need it (measured: $0.0016 a question against
   $0.0058). 30 questions a teacher a course a day, counted from the ledger
   (`insights.ask`).
+- **Simplified around what teachers want to know (2026-11-28, Nathan):**
+  Insights opens on a vertical list of assignments, not cards; each row's
+  **Get insights** runs the AI there (only on a click, never on its own) and
+  opens what it found. An assignment's page has four parts: a **summary** line
+  (finished, average, typical time and messages, how chats ended; free from
+  saved attempts, `src/results/pace.ts`, median so one chat left open
+  overnight doesn't skew it), **Where students got stuck** (the AI's
+  confusions as cards, then "Didn't get to": points fewer than half raised),
+  **For class** (strong ideas to share, what students asked, discussion
+  questions, as compact lists), and **Ask**. The charts fold under "See the
+  numbers". Dropped as sections: "who to check on" (the Gradebook and Ask
+  cover it, and Insights stays anonymous until "Show names") and "did the
+  activity work" (its numbers are in the summary line).
+  **Never "reteach"** on any screen: it suggests the teacher taught it wrong.
+  Say where students got stuck.
 
 ### D-036 · Students see their goal and what they're graded on; a Study Chat is three steps
 *2026-11-13, Nathan* (feedback abf69c71, ae27bc44).

@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button, inputStyles } from "@/components/ui";
 import { readAskEvents } from "@/results/ask-stream";
 
-const STARTERS = ["What should I reteach?", "Who struggled most, and why?", "Which strong answers could I share in class?"];
+const STARTERS = ["Where did students get stuck?", "Who struggled most, and why?", "Which strong answers could I share in class?"];
 
 type Turn = { question: string; answer: string; labels: Record<string, string>; state: "answering" | "done" | "failed"; error?: string };
 

@@ -75,7 +75,7 @@ describe("askAboutClass", () => {
     const { db, prof, activity, chat } = await setup();
     const ana = await chat("ana", "It's a bike shop.");
     const model = answers("Reteach the ", "shop idea [S1].");
-    const started = await askAboutClass(db, model, prof, activity, " What should I reteach? ", [{ question: "Hi", answer: "Ready" }]);
+    const started = await askAboutClass(db, model, prof, activity, " Where did students get stuck? ", [{ question: "Hi", answer: "Ready" }]);
     expect(started.kind).toBe("answering");
     if (started.kind !== "answering") return;
     expect(started.labels).toEqual({ S1: ana });
@@ -89,7 +89,7 @@ describe("askAboutClass", () => {
     await settled;
     const prompt = JSON.stringify(model.doStreamCalls[0].prompt);
     expect(prompt).toContain("It's a bike shop.");
-    expect(prompt).toContain("What should I reteach?");
+    expect(prompt).toContain("Where did students get stuck?");
     expect(prompt).not.toContain("Name ana");
     expect(await db.query("select purpose, ok from ai_calls")).toEqual([{ purpose: ASK_PURPOSE, ok: true }]);
   });

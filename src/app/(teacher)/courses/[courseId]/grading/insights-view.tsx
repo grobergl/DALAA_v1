@@ -6,11 +6,14 @@ import { byRecentSubmission, testChats, type AssignmentGrades } from "@/results/
 import { ListSearch, NoMatches, SearchBox, SearchGroup, SearchItem } from "@/components/list-search";
 import { classInsights } from "@/results/insights";
 import { Bar, pointsFormat, share } from "@/results/insights-charts";
+import { ButtonLink } from "@/components/ui";
+import { InsightsButton } from "./insights-button";
 import { insightsPath } from "./view";
 
 /**
- * The Insights home (D-035, 2026-11-16): one card per published activity,
- * how far the class is and how it scored, and whether its takeaways are made.
+ * The Insights home (D-035; a list since 2026-11-28, Nathan): one row per
+ * published activity, how far the class is and how it scored, and Get
+ * insights, which runs the AI right there and opens what it found.
  * Everything here comes from saved grades: opening it costs no AI call. The
  * analysis and the questions live on each assignment's own page.
  */
@@ -34,37 +37,31 @@ export async function InsightsView({ actor, assignments, courseId }: { actor: Ac
     <ListSearch className="flex flex-col gap-4">
       <SearchBox placeholder="Search for an assignment" />
       <p className="max-w-[65ch] text-muted">
-        Pick an assignment to see how the class did. The numbers are ready as soon as chats are graded; the AI&apos;s
-        takeaways run when you ask.
+        One row per assignment. Get insights reads its finished conversations and tells you where students got stuck and what to use in class.
       </p>
       <SearchGroup texts={ordered.map((c) => c.a.title)}>
-      <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {ordered.map(({ a, view, brief, finished, students, newer, tests }) => {
-          const waiting = finished === 0;
-          const status = brief?.running
-            ? { text: "Analyzing now…", style: "bg-accent-soft text-accent-text" }
-            : brief?.brief
-              ? newer > 0
-                ? { text: `${newer} more finished since takeaways`, style: "bg-warn-soft text-warn-text" }
-                : { text: "Takeaways ready", style: "bg-accent-soft text-accent-text" }
-              : waiting
-                ? { text: "No one has finished", style: "bg-subtle text-muted" }
-                : { text: "Not analyzed yet", style: "bg-subtle text-text" };
-          return (
-            <SearchItem key={a.activityId} text={a.title}>
-            <li>
-              <Link
-                href={insightsPath(courseId, a.activityId)}
-                className={`group flex h-full flex-col gap-4 rounded-panel border bg-surface px-5 py-4 transition-colors hover:border-accent ${
-                  waiting ? "border-border opacity-75" : "border-border-strong"
-                }`}
-              >
-                <div className="flex flex-col gap-2">
-                  <span className={`self-start rounded-full px-2.5 py-0.5 text-xs font-bold ${status.style}`}>{status.text}</span>
-                  <h2 className="text-lg leading-snug font-bold text-balance break-words group-hover:text-accent-text">{a.title}</h2>
-                </div>
-                <div className="mt-auto flex flex-col gap-3">
-                  <div className="flex flex-col gap-1">
+        <ul className="flex flex-col divide-y divide-border rounded-panel border border-border bg-surface">
+          {ordered.map(({ a, view, brief, finished, students, newer, tests }) => {
+            const waiting = finished === 0;
+            const status = brief?.running
+              ? { text: "Getting insights now…", style: "text-accent-text" }
+              : brief?.brief
+                ? newer > 0
+                  ? { text: `${newer} more finished since your insights`, style: "font-bold text-warn-text" }
+                  : { text: "Insights ready", style: "text-accent-text" }
+                : waiting
+                  ? { text: "No one has finished yet", style: "text-muted" }
+                  : { text: "No insights yet", style: "text-muted" };
+            return (
+              <SearchItem key={a.activityId} text={a.title}>
+                <li className={`flex flex-col gap-3 px-5 py-4 md:flex-row md:items-center md:gap-6 ${waiting ? "opacity-70" : ""}`}>
+                  <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <Link href={insightsPath(courseId, a.activityId)} className="font-bold text-balance break-words hover:text-accent-text hover:underline">
+                      {a.title}
+                    </Link>
+                    <span className={`text-sm ${status.style}`}>{status.text}</span>
+                  </div>
+                  <div className="flex flex-col gap-1 md:w-52">
                     <span className="text-sm text-muted tabular-nums">
                       {finished} of {students} finished
                     </span>
@@ -76,27 +73,38 @@ export async function InsightsView({ actor, assignments, courseId }: { actor: Ac
                       </span>
                     )}
                   </div>
-                  <div className="flex items-end justify-between gap-3">
+                  <div className="text-sm md:w-28">
                     {view?.average !== null && view?.average !== undefined ? (
-                      <span className="flex flex-col">
-                        <span className="text-xs font-bold tracking-wide text-muted uppercase">Average</span>
-                        <span className="text-xl font-bold tabular-nums">
-                          {pointsFormat.format(view.average * a.points)}
-                          <span className="text-sm font-normal text-muted"> of {pointsFormat.format(a.points)}</span>
-                        </span>
-                      </span>
+                      <>
+                        <span className="text-muted">Average </span>
+                        <span className="font-bold tabular-nums">{pointsFormat.format(view.average * a.points)}</span>
+                        <span className="text-muted"> of {pointsFormat.format(a.points)}</span>
+                      </>
                     ) : (
-                      <span className="text-sm text-muted">No grades yet</span>
+                      <span className="text-muted">No grades yet</span>
                     )}
-                    <span className="text-sm font-medium whitespace-nowrap text-accent-text">Open insights →</span>
                   </div>
-                </div>
-              </Link>
-            </li>
-            </SearchItem>
-          );
-        })}
-      </ul>
+                  <div className="flex flex-wrap items-center gap-3 md:w-64 md:justify-end">
+                    {brief?.brief ? (
+                      <>
+                        {newer > 0 && !brief.running && (
+                          <InsightsButton form={{ courseId, activityId: a.activityId }} label="Refresh" variant="secondary" />
+                        )}
+                        <ButtonLink href={insightsPath(courseId, a.activityId)}>Open insights</ButtonLink>
+                      </>
+                    ) : waiting ? (
+                      <Link href={insightsPath(courseId, a.activityId)} className="text-sm text-accent-text hover:underline">
+                        Open
+                      </Link>
+                    ) : (
+                      <InsightsButton form={{ courseId, activityId: a.activityId }} label="Get insights" variant="primary" />
+                    )}
+                  </div>
+                </li>
+              </SearchItem>
+            );
+          })}
+        </ul>
       </SearchGroup>
       <NoMatches texts={ordered.map((c) => c.a.title)} noun="assignments" />
     </ListSearch>
