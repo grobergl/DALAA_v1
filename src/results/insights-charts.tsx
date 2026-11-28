@@ -245,3 +245,38 @@ export function TakeawayCard({
     </article>
   );
 }
+
+/** A finding as one row (the "For class" lists): its title and how many, what it means, and what students said a click away. */
+export function TakeawayRow({
+  item,
+  of,
+  quoteHref,
+  nameOf,
+}: {
+  item: BriefItem;
+  of: number;
+  quoteHref: (attemptId: string) => string;
+  nameOf: (attemptId: string) => string | null;
+}) {
+  return (
+    <li className="flex flex-col gap-1 border-b border-border py-3 last:border-b-0">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+        <span className="font-bold break-words">{item.title}</span>
+        <span className="text-sm text-muted tabular-nums">
+          {item.students} of {of}
+        </span>
+      </div>
+      <p className="max-w-[75ch] text-sm break-words">{item.detail}</p>
+      {item.quotes.length > 0 && (
+        <details className="text-sm">
+          <summary className="cursor-pointer text-accent-text select-none">What students said</summary>
+          <ul className="mt-2 flex flex-col gap-2 border-l-2 border-border-strong pl-4">
+            {item.quotes.map((q) => (
+              <QuoteLine key={q.attemptId} text={q.text} name={nameOf(q.attemptId)} href={quoteHref(q.attemptId)} />
+            ))}
+          </ul>
+        </details>
+      )}
+    </li>
+  );
+}

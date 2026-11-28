@@ -1,6 +1,6 @@
 /**
  * Questions a teacher asks about one assignment's conversations (D-035,
- * 2026-11-16), for every tool: "What should I reteach?", "Who struggled, and
+ * 2026-11-16), for every tool: "Where did students get stuck?", "Who struggled, and
  * why?". The chat model reads the same conversations the class-prep brief
  * does (students as S1…Sn, never by name) and answers citing students as
  * [S3]; the page turns those into links.

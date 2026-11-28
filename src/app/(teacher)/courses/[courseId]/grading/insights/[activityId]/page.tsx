@@ -1,12 +1,14 @@
+import { CaretRight } from "@phosphor-icons/react/dist/ssr";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { LocalTime } from "@/components/local-time";
 import { loadTaughtCourse } from "@/courses/load";
 import { db } from "@/db/client";
-import { finishedCount, getBrief, type ClassBrief, type SavedBrief } from "@/results/brief";
+import { finishedCount, getBrief, type BriefItem, type ClassBrief, type SavedBrief } from "@/results/brief";
 import { listCourseGrades, testChats, testChatsNote } from "@/results/grading";
 import { classInsights, weakestCriteria, type ClassInsights } from "@/results/insights";
+import { activityPace, ENDED_LABEL, minutesLabel, type Pace } from "@/results/pace";
 import {
   BarRow,
   Histogram,
@@ -14,14 +16,13 @@ import {
   pointsFormat,
   share,
   StackedBar,
-  StatTile,
   studentsLabel,
   TakeawayCard,
+  TakeawayRow,
   TallyRow,
   type TakeawayKind,
 } from "@/results/insights-charts";
-import { runBriefAction } from "../../actions";
-import { BriefButton } from "../../brief-button";
+import { InsightsButton } from "../../insights-button";
 import { AskPanel } from "./ask-panel";
 import { CopyList } from "./copy-list";
 import { gradesPath } from "../../view";
@@ -39,10 +40,12 @@ const OUTCOME: Record<string, string> = {
 };
 
 /**
- * One assignment's Insights (D-035, 2026-11-16): the numbers first, free from
- * saved grades; then, when the teacher asks, the AI's big takeaways from the
- * finished conversations. Quotes are anonymous until the teacher shows names;
- * until then no name is in the page at all.
+ * One assignment's Insights (D-035; simplified 2026-11-28, Nathan): a summary
+ * line, where students got stuck, what to use in class, and Ask; the charts
+ * fold away under "See the numbers". The summary and "Didn't get to" come free
+ * from saved data; the rest from Get insights, which reads the finished
+ * conversations only when the teacher asks. Quotes are anonymous until the
+ * teacher shows names; until then no name is in the page at all.
  */
 export default async function AssignmentInsightsPage({ params, searchParams }: PageProps<"/courses/[courseId]/grading/insights/[activityId]">) {
   const { courseId, activityId } = await params;
@@ -57,6 +60,8 @@ export default async function AssignmentInsightsPage({ params, searchParams }: P
     finishedCount(db(), activityId),
   ]);
   if (!view || !saved) notFound();
+  // After the teaching check above: classInsights returns NULL for an activity the actor doesn't teach.
+  const pace = await activityPace(db(), activityId);
 
   const base = `/courses/${course.id}/grading`;
   const here = `${base}/insights/${activityId}`;
@@ -75,9 +80,6 @@ export default async function AssignmentInsightsPage({ params, searchParams }: P
         </Link>
         <h2 className="text-2xl font-normal text-balance break-words">{assignment.title}</h2>
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
-          <span>
-            {finished} of {studentsLabel(students.length)} finished · {view.graded} graded
-          </span>
           <Link href={gradesPath(course.id, activityId)} className="text-accent-text hover:underline">
             Grades
           </Link>
@@ -95,104 +97,112 @@ export default async function AssignmentInsightsPage({ params, searchParams }: P
         )}
       </header>
 
-      <Stats view={view} points={assignment.points} finished={finished} students={students.length} />
-
-      <Takeaways
-        saved={saved}
+      <Summary
+        view={view}
+        pace={pace}
+        points={assignment.points}
         finished={finished}
+        students={students.length}
+        saved={saved}
         outcome={outcome}
         form={{ courseId: course.id, activityId, names }}
-        quoteHref={quoteHref}
-        nameOf={who}
       />
+
+      {saved.brief && <Stuck brief={saved.brief} of={saved.conversations ?? 0} view={view} quoteHref={quoteHref} nameOf={who} />}
+      {!saved.brief && missed(view).length > 0 && <Stuck brief={null} of={0} view={view} quoteHref={quoteHref} nameOf={who} />}
+
+      {saved.brief && <ForClass brief={saved.brief} of={saved.conversations ?? 0} quoteHref={quoteHref} nameOf={who} />}
 
       {finished > 0 && <AskPanel activityId={activityId} attemptsBase={`${base}/attempts`} names={Object.fromEntries(nameOf)} />}
 
-      {view.graded > 0 && <Numbers view={view} quoteHref={quoteHref} nameOf={who} />}
+      {view.graded > 0 && (
+        <details className="group/numbers">
+          <summary className="flex cursor-pointer list-none items-center gap-2 font-bold text-accent-text select-none [&::-webkit-details-marker]:hidden">
+            <CaretRight size={14} weight="bold" aria-hidden className="transition-transform group-open/numbers:rotate-90" />
+            See the numbers
+          </summary>
+          <div className="mt-4">
+            <Numbers view={view} quoteHref={quoteHref} nameOf={who} />
+          </div>
+        </details>
+      )}
     </div>
   );
 }
 
-/** Four numbers a teacher reads first, all from saved grades. */
-function Stats({ view, points, finished, students }: { view: ClassInsights; points: number; finished: number; students: number }) {
-  const lowest = weakestCriteria(view.criteria);
-  const weakest = lowest.length === 1 ? lowest[0] : null;
-  const missed = view.touchpoints.length > 0 ? view.touchpoints[view.touchpoints.length - 1] : null;
-  return (
-    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-      <StatTile label="Finished" value={`${finished} of ${students}`} note={`${share(finished, students)}% of the class`} />
-      <StatTile
-        label="Average score"
-        value={view.average === null ? "—" : `${pointsFormat.format(view.average * points)} / ${pointsFormat.format(points)}`}
-        note={view.average === null ? "Once chats are graded" : `${Math.round(view.average * 100)}% across ${studentsLabel(view.graded)}`}
-      />
-      <StatTile
-        label="Weakest criterion"
-        value={<span className="text-lg leading-snug">{weakest ? weakest.label : lowest.length > 1 ? `${lowest.length} tied` : "—"}</span>}
-        note={
-          weakest
-            ? `${pointsFormat.format(weakest.average)} of ${pointsFormat.format(weakest.max)} on average`
-            : lowest.length > 1
-              ? `${share(lowest[0].average, lowest[0].max)}% on average each`
-              : view.criteria.length > 1 && view.graded > 0
-                ? "Every criterion scored the same"
-                : undefined
-        }
-        tone={lowest.length > 0 && lowest[0].average / lowest[0].max < 0.7 ? "warn" : "plain"}
-      />
-      <StatTile
-        label="Most-missed point"
-        value={<span className="text-lg leading-snug">{missed && view.graded > 0 ? missed.label : "—"}</span>}
-        note={missed && view.graded > 0 ? `Raised by ${missed.students} of ${view.graded}` : undefined}
-        tone={missed && share(missed.students, view.graded) < 50 ? "warn" : "plain"}
-      />
-    </div>
-  );
+/** Points fewer than half the graded students raised: what the class didn't get to. */
+function missed(view: ClassInsights) {
+  return view.graded === 0 ? [] : view.touchpoints.filter((t) => t.students / view.graded < 0.5);
 }
-
-/** How many takeaways show before "more findings". */
-const TOP_TAKEAWAYS = 3;
-
-const SECTIONS: { kind: TakeawayKind; key: keyof Pick<ClassBrief, "confusions" | "strengths" | "questions"> }[] = [
-  { kind: "confusion", key: "confusions" },
-  { kind: "strength", key: "strengths" },
-  { kind: "question", key: "questions" },
-];
 
 /**
- * The AI's big takeaways: made only when the teacher asks (it reads every
- * finished conversation), kept until they run it again, and marked out of
- * date once more students finish.
+ * How it went, at a glance (Nathan, 2026-11-28): finished, average, how long
+ * it typically took and how chats ended, all free from saved data; the AI's
+ * one-sentence read of the class once insights are made; and the button that
+ * makes them.
  */
-function Takeaways({
-  saved,
+function Summary({
+  view,
+  pace,
+  points,
   finished,
+  students,
+  saved,
   outcome,
   form,
-  quoteHref,
-  nameOf,
 }: {
-  saved: SavedBrief;
+  view: ClassInsights;
+  pace: Pace;
+  points: number;
   finished: number;
+  students: number;
+  saved: SavedBrief;
   outcome: string | null;
   form: { courseId: string; activityId: string; names: boolean };
-  quoteHref: (attemptId: string) => string;
-  nameOf: (attemptId: string) => string | null;
 }) {
   const brief = saved.brief;
   const read = saved.conversations ?? 0;
   const newer = brief ? finished - read : 0;
   const problem = outcome && outcome !== "made" ? OUTCOME[outcome] : saved.failed ? OUTCOME.failed : null;
-  const button = (label: string, variant: "primary" | "secondary") => (
-    <form action={runBriefAction}>
-      <input type="hidden" name="courseId" value={form.courseId} />
-      <input type="hidden" name="activityId" value={form.activityId} />
-      {form.names && <input type="hidden" name="names" value="1" />}
-      <BriefButton label={label} variant={variant} />
-    </form>
-  );
-  const status = (
-    <>
+  const facts = [
+    `${finished} of ${studentsLabel(students)} finished`,
+    ...(view.average === null ? [] : [`average ${pointsFormat.format(view.average * points)} of ${pointsFormat.format(points)}`]),
+    ...(pace.minutes
+      ? [
+          `typically ${minutesLabel(pace.minutes.typical)}${pace.messages ? ` and ${Math.round(pace.messages.typical)} messages` : ""}`,
+        ]
+      : []),
+  ];
+  return (
+    <section id="takeaways" aria-labelledby="summary-title" className="flex scroll-mt-4 flex-col gap-4">
+      <h3 id="summary-title" className="sr-only">
+        Summary
+      </h3>
+      <div className="flex flex-col gap-1.5">
+        <p className="text-lg">
+          {facts.map((f, i) => (
+            <span key={f}>
+              {i > 0 && <span className="text-muted"> · </span>}
+              {i === 0 ? f.charAt(0).toUpperCase() + f.slice(1) : f}
+            </span>
+          ))}
+        </p>
+        {(pace.minutes || pace.ended.length > 0) && (
+          <p className="text-sm text-muted">
+            {pace.minutes && pace.finished > 1 && (
+              <>
+                Shortest {minutesLabel(pace.minutes.least)}, longest {minutesLabel(pace.minutes.most)}
+                {pace.messages && ` · ${pace.messages.least} to ${pace.messages.most} messages`}
+                {pace.ended.length > 0 && " · "}
+              </>
+            )}
+            {pace.ended.map((e, i) => `${i > 0 ? ", " : ""}${e.count} ${ENDED_LABEL[e.by]}`).join("")}
+          </p>
+        )}
+      </div>
+
+      {brief?.summary && <p className="max-w-[75ch] rounded-panel border-l-4 border-accent bg-accent-soft px-5 py-4 text-lg leading-relaxed">{brief.summary}</p>}
+
       {problem && (
         <p role="alert" className="text-sm text-danger">
           {problem}
@@ -203,42 +213,11 @@ function Takeaways({
           The conversations are being read now. Reload in a minute.
         </p>
       )}
-    </>
-  );
 
-  if (!brief) {
-    return (
-      <section id="takeaways" aria-labelledby="takeaways-title" className="flex scroll-mt-4 flex-col items-start gap-3 rounded-panel border border-accent/30 bg-accent-soft px-6 py-6">
-        <h3 id="takeaways-title" className="text-xl font-bold">
-          Big takeaways
-        </h3>
-        <p className="max-w-[60ch]">
-          {finished === 0
-            ? "Once students finish, DALAA can read their conversations and tell you what the class understood, what confused it, and what to raise in class."
-            : `DALAA reads the ${finished} finished ${finished === 1 ? "conversation" : "conversations"} and tells you what the class understood, what confused it, and what to raise in class. It takes about a minute and runs only when you ask.`}
-        </p>
-        {status}
-        {finished > 0 && button("Analyze conversations", "primary")}
-      </section>
-    );
-  }
-
-  // The big ones first: what covers the most students, whatever its kind; the rest a click away.
-  const cards = SECTIONS.flatMap(({ kind, key }) => brief[key].map((item) => ({ kind, item }))).sort((a, b) => b.item.students - a.item.students);
-  const top = cards.slice(0, TOP_TAKEAWAYS);
-  const more = cards.slice(TOP_TAKEAWAYS);
-  const card = ({ kind, item }: (typeof cards)[number]) => (
-    <TakeawayCard key={`${kind}-${item.title}`} kind={kind} item={item} of={read} quoteHref={quoteHref} nameOf={nameOf} />
-  );
-  return (
-    <section id="takeaways" aria-labelledby="takeaways-title" className="flex scroll-mt-4 flex-col gap-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div className="flex flex-col gap-0.5">
-          <h3 id="takeaways-title" className="text-xl font-bold">
-            Big takeaways
-          </h3>
-          <p className="text-sm text-muted">
-            From {read} {read === 1 ? "conversation" : "conversations"}
+      {brief ? (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted">
+          <span>
+            Insights from {read} {read === 1 ? "conversation" : "conversations"}
             {saved.generatedAt && (
               <>
                 {" "}
@@ -246,27 +225,114 @@ function Takeaways({
               </>
             )}
             {newer > 0 && <strong className="font-bold text-warn-text"> · {newer} more finished since</strong>}
-          </p>
+          </span>
+          {finished > 0 && <InsightsButton form={form} label={newer > 0 ? `Refresh with ${newer} more` : "Refresh"} variant={newer > 0 ? "primary" : "secondary"} />}
         </div>
-        {finished > 0 && button(newer > 0 ? `Analyze again with ${newer} more` : "Analyze again", newer > 0 ? "primary" : "secondary")}
-      </div>
-      {status}
-      {brief.summary && (
-        <p className="rounded-panel border-l-4 border-accent bg-accent-soft px-5 py-4 text-lg leading-relaxed text-balance">{brief.summary}</p>
-      )}
-      {cards.length > 0 ? (
-        <div className="grid gap-4 md:grid-cols-3">{top.map(card)}</div>
+      ) : finished > 0 ? (
+        <div className="flex flex-col items-start gap-3 rounded-panel border border-accent/30 bg-accent-soft px-5 py-4">
+          <p className="max-w-[60ch]">
+            DALAA reads the {finished} finished {finished === 1 ? "conversation" : "conversations"} and tells you where students got stuck and what to use
+            in class. It takes about a minute.
+          </p>
+          <InsightsButton form={form} label="Get insights" variant="primary" />
+        </div>
       ) : (
-        <p className="text-muted">The AI found nothing to point out.</p>
+        <p className="text-muted">Once students finish, Get insights reads their conversations and tells you where they got stuck and what to use in class.</p>
       )}
-      {more.length > 0 && (
-        <details className="group">
-          <summary className="cursor-pointer font-medium text-accent-text select-none">
-            {more.length} more {more.length === 1 ? "finding" : "findings"}
-          </summary>
-          <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3">{more.map(card)}</div>
-        </details>
+    </section>
+  );
+}
+
+const bySize = (items: BriefItem[]) => [...items].sort((a, b) => b.students - a.students);
+
+/**
+ * Where students got stuck: what they misunderstood, from the AI's read, and
+ * the points few of them raised, from the grades. "Stuck", never "reteach":
+ * it's about what students haven't grasped yet, not how it was taught
+ * (Nathan, 2026-11-28).
+ */
+function Stuck({
+  brief,
+  of,
+  view,
+  quoteHref,
+  nameOf,
+}: {
+  brief: ClassBrief | null;
+  of: number;
+  view: ClassInsights;
+  quoteHref: (attemptId: string) => string;
+  nameOf: (attemptId: string) => string | null;
+}) {
+  const confusions = brief ? bySize(brief.confusions) : [];
+  const notRaised = missed(view);
+  return (
+    <section aria-labelledby="stuck-title" className="flex flex-col gap-4">
+      <h3 id="stuck-title" className="text-xl font-bold">
+        Where students got stuck
+      </h3>
+      {brief &&
+        (confusions.length > 0 ? (
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {confusions.map((item) => (
+              <TakeawayCard key={item.title} kind="confusion" item={item} of={of} quoteHref={quoteHref} nameOf={nameOf} />
+            ))}
+          </div>
+        ) : (
+          <p className="text-muted">The AI didn&apos;t find anything the class misunderstood.</p>
+        ))}
+      {notRaised.length > 0 && (
+        <div className="flex flex-col gap-2">
+          <h4 className="font-bold">Didn&apos;t get to</h4>
+          <ul className="flex flex-col gap-1">
+            {notRaised.map((t) => (
+              <li key={t.label} className="flex flex-wrap items-baseline justify-between gap-x-4 border-b border-border py-1.5 last:border-b-0">
+                <span className="break-words">{t.label}</span>
+                <span className="text-sm text-muted tabular-nums">
+                  {t.students === 0 ? "No one raised it" : `${t.students} of ${view.graded} raised it`}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
+    </section>
+  );
+}
+
+/** What to use in class: strong ideas to share, what students asked, and questions to raise. */
+function ForClass({
+  brief,
+  of,
+  quoteHref,
+  nameOf,
+}: {
+  brief: ClassBrief;
+  of: number;
+  quoteHref: (attemptId: string) => string;
+  nameOf: (attemptId: string) => string | null;
+}) {
+  const groups: { kind: TakeawayKind; title: string; items: BriefItem[] }[] = [
+    { kind: "strength", title: "Strong ideas to share", items: bySize(brief.strengths) },
+    { kind: "question", title: "What students asked", items: bySize(brief.questions) },
+  ];
+  if (groups.every((g) => g.items.length === 0) && brief.discussion.length === 0) return null;
+  return (
+    <section aria-labelledby="class-title" className="flex flex-col gap-4">
+      <h3 id="class-title" className="text-xl font-bold">
+        For class
+      </h3>
+      {groups
+        .filter((g) => g.items.length > 0)
+        .map((g) => (
+          <Panel key={g.kind} title={g.title} note={`Out of ${of} ${of === 1 ? "conversation" : "conversations"}.`}>
+            <ul className="-my-3 flex flex-col">
+              {g.items.map((item) => (
+                <TakeawayRow key={item.title} item={item} of={of} quoteHref={quoteHref} nameOf={nameOf} />
+              ))}
+            </ul>
+          </Panel>
+        ))}
       {brief.discussion.length > 0 && (
         <Panel title="Questions to raise in class" note="Built on what students said.">
           <div className="flex flex-col gap-3">
@@ -294,12 +360,9 @@ function Numbers({ view, quoteHref, nameOf }: { view: ClassInsights; quoteHref: 
   const positions = [...view.positions.map((p) => ({ label: p.label, count: p.students })), ...(view.noPosition > 0 ? [{ label: "No position", count: view.noPosition }] : [])];
   return (
     <section aria-labelledby="numbers-title" className="flex flex-col gap-4">
-      <div className="flex flex-col gap-0.5">
-        <h3 id="numbers-title" className="text-xl font-bold">
-          The numbers
-        </h3>
-        <p className="text-sm text-muted">From the {studentsLabel(view.graded)} graded so far.</p>
-      </div>
+      <p id="numbers-title" className="text-sm text-muted">
+        From the {studentsLabel(view.graded)} graded so far.
+      </p>
       <div className="grid gap-4 lg:grid-cols-2">
         <Panel title="Score spread" note="How many students scored in each band.">
           <Histogram scores={view.scores} />
