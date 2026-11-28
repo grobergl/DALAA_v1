@@ -9,6 +9,12 @@ export type ReleaseNote = { date: string; changes: string[] };
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    date: "2026-11-28",
+    changes: [
+      "In the Gradebook, a disputed grade now shows a red \"Disputed\" mark on a tinted square, in place of \"In Canvas\" or \"Not sent\", until you answer it. The assignment's column says how many are disputed, and pressing the \"disputed\" (or \"not in Canvas\") button at the top now shows only the students and assignments that have one, so none hides off to the side.",
+    ],
+  },
+  {
     date: "2026-11-27",
     changes: [
       "In the Gradebook, Next and Previous student now open each student with their own score and an empty note, instead of the score you just typed for the last one. The yellow Feedback tab stays visible while a student's grade is open.",

@@ -1,12 +1,12 @@
 "use client";
 
 import { readableLoginId } from "@/auth/readable-id";
-import { CheckCircle, Info, MagnifyingGlass, WarningCircle } from "@phosphor-icons/react";
+import { ChatCircleText, CheckCircle, Info, MagnifyingGlass, WarningCircle } from "@phosphor-icons/react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import type { CanvasState } from "@/results/gradebook";
 import { sendGradesAction } from "./actions";
-import { shownColumns } from "./columns";
+import { narrowGrid, shownColumns, type Show } from "./columns";
 import { gradebookPath } from "./view";
 
 export type GridCell = {
@@ -21,8 +21,6 @@ export type GridCell = {
 export type GridColumn = { id: string; title: string; points: number; graded: number; unsent: number; sendKey: string };
 export type GridRow = { userId: string; name: string; loginId: string; note: string | null; cells: Record<string, GridCell> };
 
-type Show = "all" | "unsent" | "disputed";
-
 const pts = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
 
 const STATUS_WORD: Record<GridCell["status"], string> = {
@@ -32,14 +30,19 @@ const STATUS_WORD: Record<GridCell["status"], string> = {
   graded: "",
 };
 
-/** The Canvas mark under a grade: the one thing a teacher must never have to guess (D-046). */
+/**
+ * The mark under a grade: the one thing a teacher must never have to guess
+ * (D-046). A disputed grade waits on the teacher, so "Disputed" takes the
+ * Canvas mark's place until they answer (Nathan, 2026-11-28).
+ */
 function CanvasMark({ cell, linked }: { cell: GridCell; linked: boolean }) {
-  return (
-    <>
-      {cell.disputed && <span className="rounded-full bg-danger-soft px-1.5 text-[11px] font-bold text-danger">Disputed</span>}
-      <CanvasState cell={cell} linked={linked} />
-    </>
-  );
+  if (cell.disputed)
+    return (
+      <span className="inline-flex items-center gap-0.5 text-[11px] font-bold text-danger">
+        <ChatCircleText size={12} weight="fill" aria-hidden /> Disputed
+      </span>
+    );
+  return <CanvasState cell={cell} linked={linked} />;
 }
 
 function CanvasState({ cell, linked }: { cell: GridCell; linked: boolean }) {
@@ -92,26 +95,22 @@ export function GradebookGrid({
   const [show, setShow] = useState<Show>("all");
 
   const picked = columns.find((c) => c.id === initialAssignment) ?? null;
-  const shownCols = useMemo(() => shownColumns(columns, initialAssignment, assignment), [columns, initialAssignment, assignment]);
-  const shownRows = useMemo(() => {
+  // The searches and the picked assignment set what's counted; a Show button then narrows what's on screen.
+  const searchedCols = useMemo(() => shownColumns(columns, initialAssignment, assignment), [columns, initialAssignment, assignment]);
+  const { cols: shownCols, rows: shownRows } = useMemo(() => {
     const q = student.trim().toLowerCase();
-    return rows.filter((r) => {
-      if (q && !r.name.toLowerCase().includes(q) && !r.loginId.toLowerCase().includes(q)) return false;
-      if (show === "all") return true;
-      return shownCols.some((c) => {
-        const cell = r.cells[c.id];
-        return show === "disputed" ? cell?.disputed : cell && (cell.canvas === "not_sent" || cell.canvas === "changed");
-      });
-    });
-  }, [rows, student, show, shownCols]);
+    const searched = q ? rows.filter((r) => r.name.toLowerCase().includes(q) || r.loginId.toLowerCase().includes(q)) : rows;
+    return narrowGrid(searchedCols, searched, show);
+  }, [rows, student, show, searchedCols]);
 
   // What the toolbar counts, over the assignments shown (all of them, or the one searched for).
-  const unsent = rows.reduce((n, r) => n + shownCols.filter((c) => r.cells[c.id] && ["not_sent", "changed"].includes(r.cells[c.id].canvas)).length, 0);
-  const disputed = rows.reduce((n, r) => n + shownCols.filter((c) => r.cells[c.id]?.disputed).length, 0);
-  const graded = rows.reduce((n, r) => n + shownCols.filter((c) => r.cells[c.id]?.canvas !== undefined && r.cells[c.id].canvas !== "none").length, 0);
+  const unsent = rows.reduce((n, r) => n + searchedCols.filter((c) => r.cells[c.id] && ["not_sent", "changed"].includes(r.cells[c.id].canvas)).length, 0);
+  const disputed = rows.reduce((n, r) => n + searchedCols.filter((c) => r.cells[c.id]?.disputed).length, 0);
+  const graded = rows.reduce((n, r) => n + searchedCols.filter((c) => r.cells[c.id]?.canvas !== undefined && r.cells[c.id].canvas !== "none").length, 0);
   // Two students with the same name (two Student View users, say) are told apart by login ID.
   const named = new Map<string, number>();
   for (const r of rows) named.set(r.name, (named.get(r.name) ?? 0) + 1);
+  const disputedIn = (colId: string) => rows.filter((r) => r.cells[colId]?.disputed).length;
   const toggle = (to: Show) => setShow((s) => (s === to ? "all" : to));
 
   const href = (attemptId: string) => {
@@ -217,7 +216,7 @@ export function GradebookGrid({
                 <p>This course isn&apos;t connected to Canvas, so grades stay in DALAA.</p>
               )}
               <p>
-                <span className="font-bold text-danger">Disputed</span>: the student asked you to look again.
+                <span className="font-bold text-danger">Disputed</span>: the student asked you to look again. It shows instead of the Canvas mark until you answer.
               </p>
               {linked && <p className="text-muted">Canvas changes only when you press Send to Canvas at the top of a column.</p>}
             </div>
@@ -227,7 +226,7 @@ export function GradebookGrid({
 
       {shownCols.length === 0 || shownRows.length === 0 ? (
         <p className="border border-dashed border-border-strong px-6 py-8 text-muted">
-          {shownCols.length === 0
+          {searchedCols.length === 0
             ? "No assignment matches that search."
             : show === "all"
               ? "No student matches that search."
@@ -260,6 +259,11 @@ export function GradebookGrid({
                       </Link>
                     )}
                     <span className="block text-[13px] text-muted">Out of {pts.format(c.points)}</span>
+                    {disputedIn(c.id) > 0 && (
+                      <span className="mt-1 inline-flex items-center gap-1 text-[12px] font-bold text-danger">
+                        <ChatCircleText size={13} weight="fill" aria-hidden /> {disputedIn(c.id)} disputed
+                      </span>
+                    )}
                     {linked && c.graded > 0 && (
                       <span className="mt-1.5 block">
                         {c.unsent > 0 ? (
@@ -310,7 +314,10 @@ export function GradebookGrid({
                       </span>
                     );
                     return (
-                      <td key={c.id} className={`border-l border-border p-0 align-top ${isOpen ? "outline-2 -outline-offset-2 outline-accent" : ""}`}>
+                      <td
+                        key={c.id}
+                        className={`border-l border-border p-0 align-top ${cell.disputed ? "bg-danger-soft" : ""} ${isOpen ? "outline-2 -outline-offset-2 outline-accent" : ""}`}
+                      >
                         {cell.attemptId ? (
                           <Link
                             href={href(cell.attemptId)}
