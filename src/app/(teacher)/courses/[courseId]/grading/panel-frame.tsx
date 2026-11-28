@@ -1,5 +1,6 @@
 "use client";
 
+import { DotsSixVertical } from "@phosphor-icons/react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { PANEL_DEFAULT, PANEL_WIDTH_COOKIE, panelWidth } from "./panel-width";
@@ -78,10 +79,17 @@ export function PanelFrame({
           else return;
           e.preventDefault();
         }}
-        className="group fixed inset-y-0 z-20 hidden w-3 cursor-col-resize touch-none items-center justify-center focus-visible:outline-none sm:flex"
+        className="group fixed inset-y-0 z-20 hidden w-6 cursor-col-resize touch-none items-center justify-center focus-visible:outline-none sm:flex"
         style={{ right: `min(${width}px, 100vw)`, transform: "translateX(50%)" }}
       >
-        <span className="h-12 w-1.5 rounded-full bg-border-strong transition-colors group-hover:bg-accent group-focus-visible:bg-accent" aria-hidden />
+        {/* The edge lights up on hover, so it's clear the whole edge drags; the tab says it can be grabbed (Nathan, 2026-11-28). */}
+        <span aria-hidden className="absolute inset-y-0 left-1/2 w-0.5 -translate-x-1/2 bg-transparent transition-colors group-hover:bg-accent group-focus-visible:bg-accent group-active:bg-accent" />
+        <span
+          aria-hidden
+          className="relative flex h-16 w-5 items-center justify-center rounded-full border border-border-strong bg-surface text-muted shadow-md transition-colors group-hover:border-accent group-hover:bg-accent group-hover:text-white group-focus-visible:border-accent group-focus-visible:bg-accent group-focus-visible:text-white group-active:bg-accent group-active:text-white"
+        >
+          <DotsSixVertical size={16} weight="bold" />
+        </span>
       </div>
       {children}
     </aside>
