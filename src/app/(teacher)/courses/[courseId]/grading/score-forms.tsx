@@ -107,15 +107,15 @@ export function DisputeForm({
   const max = student.maxScore!;
   const id = `dispute-${student.attemptId}`;
   return (
-    <form action={resolveDisputeAction} className="flex w-full flex-col gap-2 sm:max-w-md">
+    <form action={resolveDisputeAction} className="flex w-full max-w-2xl flex-col gap-3">
       <input type="hidden" name="courseId" value={courseId} />
       <input type="hidden" name="from" value={from} />
       <input type="hidden" name="attemptId" value={student.attemptId!} />
       <input type="hidden" name="disputeId" value={student.disputeId} />
-      <p className="text-sm font-medium text-danger">Disputed</p>
-      <blockquote className="border-l-2 border-border-strong pl-3 text-sm whitespace-pre-wrap break-words">
-        {student.disputeReason}
-      </blockquote>
+      <figure className="flex flex-col gap-1 rounded-control bg-danger-soft px-3 py-2">
+        <figcaption className="text-sm font-bold text-danger">{student.name} asked you to look again:</figcaption>
+        <blockquote className="whitespace-pre-wrap break-words">{student.disputeReason}</blockquote>
+      </figure>
       <div className="flex items-center gap-2">
         <label htmlFor={`${id}-score`} className="text-sm text-muted">
           Score
@@ -138,7 +138,7 @@ export function DisputeForm({
       <label htmlFor={`${id}-response`} className="text-sm text-muted">
         Your answer to {student.name} (optional)
       </label>
-      <textarea id={`${id}-response`} name="response" rows={2} className={inputStyles} />
+      <textarea id={`${id}-response`} name="response" rows={3} className={inputStyles} />
       <Button className="self-start">Resolve</Button>
       {error && (
         <p id={`${id}-error`} role="alert" className="text-sm text-danger">
