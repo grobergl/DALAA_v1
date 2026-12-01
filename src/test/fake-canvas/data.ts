@@ -8,7 +8,7 @@
  */
 
 import { strToU8, zipSync } from "fflate";
-import type { CanvasAssignmentGroup, CanvasCourse, CanvasEnrollment, CanvasFile, CanvasPageWithBody, CanvasSection, CanvasUser } from "../client";
+import type { CanvasAssignmentGroup, CanvasCourse, CanvasEnrollment, CanvasFile, CanvasPageWithBody, CanvasSection, CanvasUser } from "@/canvas/client";
 
 export const PRACTICE_TEACHER: CanvasUser = { id: 9001, name: "Practice Professor" };
 

@@ -1,51 +1,60 @@
 /**
- * Keeping a DALAA course's class list in step with Canvas
- * (docs/CANVAS.md "Course import + roster").
+ * Keeping a DALAA course's class list in step with Canvas's (the NRPS sync in
+ * src/lti/roster.ts builds the list; this applies it).
  *
- * - "Sync with Canvas": new students are added, returning ones reactivated,
- *   students who left are flagged. **Nobody is ever deleted** (CLAUDE.md):
- *   a flagged student's work stays.
- * - "Connect to Canvas": a hand-made course is linked to a Canvas course, then
- *   synced. Students match on NetID, so no one gets a second account (D-017).
+ * New students are added, returning ones reactivated, students who left are
+ * flagged. **Nobody is ever deleted** (CLAUDE.md): a flagged student's work
+ * stays.
  */
 
 import type { Actor } from "@/db/scope";
 import type { Db } from "@/db/types";
-import { upsertStudent } from "@/courses/students";
-import { CanvasError } from "./client";
-import type { TeacherCanvas } from "./connection";
-import { storedCanvasId } from "./import";
-import { planImport, type ImportPlan } from "./import-plan";
+import { upsertStudent } from "./students";
+
+export type PlannedStudent = {
+  netId: string;
+  name: string;
+  canvasSectionId: number | null;
+  /** Links to an existing account holding it (D-024). */
+  email?: string | null;
+  /** Canvas's Student View test user. */
+  studentView?: boolean;
+};
+
+/** A course's class list as Canvas has it, ready to apply. */
+export type ClassList = {
+  sections: { canvasSectionId: number; name: string }[];
+  students: PlannedStudent[];
+  skipped: { notEnrolled: number; noNetId: number; inTwoSections: number };
+};
 
 export type SyncCounts = { added: number; returned: number; flagged: number; moved: number };
 
 export type SyncResult =
-  | ({ ok: true } & SyncCounts & { skipped: ImportPlan["skipped"] })
+  | ({ ok: true } & SyncCounts & { skipped: ClassList["skipped"] })
   | {
       ok: false;
       reason:
-        | "not-linked"
-        | "wrong-canvas"
         | "not-yours"
-        | "taken"
-        | "reconnect"
-        | "unavailable"
-        // LTI only (src/lti/roster.ts): no launch has said where the class list is yet,
-        // or Canvas refused to share it.
+        // No launch has linked this course to Canvas, or said where its class list is.
+        | "not-linked"
         | "no-class-list"
-        | "refused";
+        // Canvas refused to share it, or couldn't be reached.
+        | "refused"
+        | "unavailable";
     };
 
-/** The Canvas course id behind a stored id ("123" or "practice:<user>:123"). */
+/** The Canvas course id behind a stored id ("123"; courses made before D-047 may hold "practice:<user>:123"). */
 export function canvasIdOf(stored: string): number {
   return Number(stored.split(":").at(-1));
 }
 
-type CourseRow = { id: string; canvas_course_id: string | null; is_practice: boolean };
+type CourseRow = { id: string; canvas_course_id: string | null };
 
+/** The course, if the actor teaches it. */
 export async function taughtCourse(db: Db, actor: Actor, courseId: string): Promise<CourseRow | null> {
   const [row] = await db.query<CourseRow>(
-    `select c.id, c.canvas_course_id, c.is_practice from courses c
+    `select c.id, c.canvas_course_id from courses c
       where c.id = $1 and exists (select 1 from course_members m where m.course_id = c.id
                                     and m.user_id = $2 and m.role = 'instructor' and m.status = 'active')`,
     [courseId, actor.userId],
@@ -53,85 +62,16 @@ export async function taughtCourse(db: Db, actor: Actor, courseId: string): Prom
   return row ?? null;
 }
 
-async function fetchPlan(canvas: TeacherCanvas, canvasCourseId: number): Promise<ImportPlan | SyncResult> {
-  try {
-    const [sections, enrollments] = await Promise.all([
-      canvas.client.sections(canvasCourseId),
-      canvas.client.studentEnrollments(canvasCourseId),
-    ]);
-    return planImport(sections, enrollments);
-  } catch (e) {
-    if (e instanceof CanvasError && e.kind === "token-rejected") return { ok: false, reason: "reconnect" };
-    if (e instanceof CanvasError && (e.kind === "not-found" || e.kind === "forbidden")) return { ok: false, reason: "not-yours" };
-    return { ok: false, reason: "unavailable" };
-  }
-}
-
-export async function syncRoster(db: Db, actor: Actor, canvas: TeacherCanvas, courseId: string): Promise<SyncResult> {
-  if (!actor.isStaff) throw new Error("Only instructors sync rosters");
-  const course = await taughtCourse(db, actor, courseId);
-  if (!course?.canvas_course_id) return { ok: false, reason: "not-linked" };
-  if (course.is_practice !== (canvas.mode === "practice")) return { ok: false, reason: "wrong-canvas" };
-
-  const plan = await fetchPlan(canvas, canvasIdOf(course.canvas_course_id));
-  if ("ok" in plan) return plan;
-  const counts = await db.transaction((tx) => applyPlan(tx, actor, sectionKeyFor(canvas, actor), course.id, plan));
-  return { ok: true, ...counts, skipped: plan.skipped };
-}
-
-export async function linkToCanvas(
-  db: Db,
-  actor: Actor,
-  canvas: TeacherCanvas,
-  courseId: string,
-  canvasCourseId: number,
-): Promise<SyncResult> {
-  if (!actor.isStaff) throw new Error("Only instructors link courses");
-  const course = await taughtCourse(db, actor, courseId);
-  if (!course) return { ok: false, reason: "not-yours" };
-  if (course.canvas_course_id) return syncRoster(db, actor, canvas, courseId);
-
-  let teaches: boolean;
-  try {
-    teaches = (await canvas.client.coursesTaught()).some((c) => c.id === canvasCourseId);
-  } catch (e) {
-    return { ok: false, reason: e instanceof CanvasError && e.kind === "token-rejected" ? "reconnect" : "unavailable" };
-  }
-  if (!teaches) return { ok: false, reason: "not-yours" };
-
-  const key = storedCanvasId(canvas, actor, canvasCourseId);
-  const [taken] = await db.query("select 1 from courses where institution_id = $1 and canvas_course_id = $2", [
-    actor.institutionId,
-    key,
-  ]);
-  if (taken) return { ok: false, reason: "taken" };
-
-  const plan = await fetchPlan(canvas, canvasCourseId);
-  if ("ok" in plan) return plan;
-  const counts = await db.transaction(async (tx) => {
-    await tx.query("update courses set canvas_course_id = $2, is_practice = $3 where id = $1", [
-      courseId,
-      key,
-      canvas.mode === "practice",
-    ]);
-    return applyPlan(tx, actor, sectionKeyFor(canvas, actor), courseId, plan);
-  });
-  return { ok: true, ...counts, skipped: plan.skipped };
-}
-
-const sectionKeyFor = (canvas: TeacherCanvas, actor: Actor) => (canvasSectionId: number) =>
-  storedCanvasId(canvas, actor, canvasSectionId);
-
 /**
  * Make the course's sections and students match the plan. Adds and flags; never deletes.
- * `sectionKey` is how a Canvas section id is stored (practice ids are per teacher).
+ * `sectionKey` is how a Canvas section id is stored.
  */
 export async function applyPlan(
   tx: Db,
   actor: Actor,
   sectionKey: (canvasSectionId: number) => string,
   courseId: string,
-  plan: ImportPlan,
+  plan: ClassList,
 ): Promise<SyncCounts> {
   // Sections: match by Canvas id, else adopt a hand-made section of the same name, else create.
   const sectionByCanvasId = new Map<number, string>();

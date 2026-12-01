@@ -6,7 +6,7 @@
  */
 
 import { graderModel } from "../src/ai/models";
-import { PRACTICE_PAGES } from "../src/canvas/practice/data";
+import { PRACTICE_PAGES } from "../src/test/fake-canvas/data";
 import { readContent } from "../src/content/read";
 import { db } from "../src/db/client";
 import { draftSettings } from "../src/tools/study-chat/draft";

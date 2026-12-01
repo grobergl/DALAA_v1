@@ -2,7 +2,7 @@ import { isCurrentTab, type Tab } from "@/components/tab-match";
 import type { CourseCard } from "./queries";
 
 /** One entry in the course switcher (e77d9cdb): another course this teacher teaches. */
-export type SwitcherCourse = { id: string; name: string; term: string; isPractice: boolean };
+export type SwitcherCourse = { id: string; name: string; term: string };
 
 /**
  * The courses a teacher can switch to from `currentId`: every other course
@@ -12,7 +12,7 @@ export type SwitcherCourse = { id: string; name: string; term: string; isPractic
 export function switchableCourses(courses: readonly CourseCard[], currentId: string): SwitcherCourse[] {
   return courses
     .filter((c) => c.id !== currentId)
-    .map((c) => ({ id: c.id, name: c.code || c.title, term: c.term, isPractice: c.isPractice }));
+    .map((c) => ({ id: c.id, name: c.code || c.title, term: c.term }));
 }
 
 /**

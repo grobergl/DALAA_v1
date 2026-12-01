@@ -1,15 +1,15 @@
+import { randomUUID } from "node:crypto";
 /**
- * "Set up a course yourself" (D-016, D-017): the course, its sections, its
- * roster, and the teacher's own membership, in one transaction.
- *
- * Students are keyed on NetID so connecting Canvas later links this course
- * instead of duplicating anyone (upsertStudent).
+ * Test fixture: a course with its sections, students and the teacher's own
+ * membership, in one transaction. In the app, courses are made by an LTI
+ * launch (src/lti/launch.ts); tests use this to set one up directly.
  */
 
 import type { Actor } from "@/db/scope";
 import type { Db } from "@/db/types";
-import type { RosterRow } from "./roster";
-import { upsertStudent } from "./students";
+import { upsertStudent } from "@/courses/students";
+
+export type RosterRow = { netId: string; name: string | null; section: string | null };
 
 export type NewCourse = {
   /** Client-generated; a retry with the same key returns the same course. */
@@ -18,10 +18,9 @@ export type NewCourse = {
   title: string;
   term: string;
   students: RosterRow[];
-  /** Set when the course comes from Canvas (src/canvas/import.ts). */
+  /** The Canvas course it's linked to. */
   canvas?: {
     courseId: string;
-    isPractice: boolean;
     /** Every Canvas section, even empty ones; students refer to them by name. */
     sections: { name: string; canvasSectionId: string }[];
   };
@@ -34,8 +33,8 @@ export async function createCourse(db: Db, actor: Actor, input: NewCourse): Prom
 
   return db.transaction(async (tx) => {
     const [course] = await tx.query<{ id: string }>(
-      `insert into courses (institution_id, code, title, term, created_by, creation_key, canvas_course_id, is_practice)
-       values ($1, $2, $3, $4, $5, $6, $7, $8)
+      `insert into courses (institution_id, code, title, term, created_by, creation_key, canvas_course_id)
+       values ($1, $2, $3, $4, $5, $6, $7)
        on conflict (creation_key) do nothing
        returning id`,
       [
@@ -46,7 +45,6 @@ export async function createCourse(db: Db, actor: Actor, input: NewCourse): Prom
         actor.userId,
         input.creationKey,
         input.canvas?.courseId ?? null,
-        input.canvas?.isPractice ?? false,
       ],
     );
     if (!course) {
@@ -96,4 +94,17 @@ export async function createCourse(db: Db, actor: Actor, input: NewCourse): Prom
 
     return { courseId: course.id, studentsAdded, alreadyExisted: false };
   });
+}
+
+/** A course linked to Canvas course `canvasCourseId`, as an LTI launch would leave it. */
+export async function linkedCourse(db: Db, actor: Actor, canvasCourseId: number): Promise<string> {
+  const made = await createCourse(db, actor, {
+    creationKey: randomUUID(),
+    code: `C${canvasCourseId}`,
+    title: `Canvas course ${canvasCourseId}`,
+    term: "Winter 2027",
+    students: [],
+    canvas: { courseId: String(canvasCourseId), sections: [] },
+  });
+  return made.courseId;
 }

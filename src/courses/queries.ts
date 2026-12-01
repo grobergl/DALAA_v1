@@ -7,8 +7,6 @@ export type CourseCard = {
   title: string;
   term: string;
   students: number;
-  /** From practice Canvas: made-up students (D-019). */
-  isPractice: boolean;
   /** Linked to a Canvas course (imported, or connected later). */
   canvasLinked: boolean;
   canvasSyncedAt: Date | null;
@@ -18,8 +16,7 @@ export type CourseCard = {
 export async function listTaughtCourses(db: Db, actor: Actor): Promise<CourseCard[]> {
   const scope = coursesTaughtBy(actor, "c");
   return db.query<CourseCard>(
-    `select c.id, c.code, c.title, c.term, c.is_practice as "isPractice",
-            c.canvas_course_id is not null as "canvasLinked", c.canvas_synced_at as "canvasSyncedAt",
+    `select c.id, c.code, c.title, c.term,             c.canvas_course_id is not null as "canvasLinked", c.canvas_synced_at as "canvasSyncedAt",
             (select count(*)::int from course_members m
               where m.course_id = c.id and m.role = 'student' and m.status = 'active'
                 and m.student_view is not true) as students
@@ -62,8 +59,7 @@ export async function getTaughtCourse(db: Db, actor: Actor, courseId: string): P
   if (!UUID.test(courseId)) return null;
   const where = and({ text: "c.id = $1", values: [courseId] }, coursesTaughtBy(actor, "c"));
   const [course] = await db.query<CourseCard>(
-    `select c.id, c.code, c.title, c.term, c.is_practice as "isPractice",
-            c.canvas_course_id is not null as "canvasLinked", c.canvas_synced_at as "canvasSyncedAt",
+    `select c.id, c.code, c.title, c.term,             c.canvas_course_id is not null as "canvasLinked", c.canvas_synced_at as "canvasSyncedAt",
             (select count(*)::int from course_members m
               where m.course_id = c.id and m.role = 'student' and m.status = 'active'
                 and m.student_view is not true) as students

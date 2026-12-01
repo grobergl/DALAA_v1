@@ -106,7 +106,6 @@ export function mergeMaterials(saved: Material[], canvas: CanvasContentList | nu
 export const CANVAS_PROBLEM: Record<CourseContentProblem, string> = {
   "not-yours": "Canvas doesn't list you as a teacher of this course, so its Pages and Files aren't shown.",
   "not-linked": "This course isn't connected to Canvas, so its Pages and Files aren't shown.",
-  "wrong-canvas": "This course is in the other Canvas (practice or real). Switch in Settings to see its Pages and Files.",
   reconnect: "Canvas didn't accept your connection. Reconnect Canvas to see this course's Pages and Files.",
   unavailable: "We couldn't reach Canvas just now, so its Pages and Files aren't shown. Try again in a minute.",
 };

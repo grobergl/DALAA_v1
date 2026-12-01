@@ -2,22 +2,21 @@ import { randomUUID } from "node:crypto";
 import { beforeEach, describe, expect, it } from "vitest";
 import { testDb } from "@/test/db";
 import { canvasClient } from "@/canvas/client";
-import { practiceClient, type TeacherCanvas } from "@/canvas/connection";
-import { importCourse } from "@/canvas/import";
-import { PRACTICE_ASSIGNMENT_GROUPS } from "@/canvas/practice/data";
-import { createCourse } from "@/courses/create";
+import type { TeacherCanvas } from "@/canvas/connection";
+import { fakeCanvasClient } from "@/test/fake-canvas/server";
+import { PRACTICE_ASSIGNMENT_GROUPS } from "@/test/fake-canvas/data";
+import { createCourse, linkedCourse } from "@/test/course";
 import type { Actor } from "@/db/scope";
 import type { Db } from "@/db/types";
 import { activityLaunchUrl, assignActivity, assignRequestFrom, assignSetup } from "./assign";
 
 const APP = "https://dalaa.test";
-const asPractice = (): TeacherCanvas => ({ client: practiceClient(), mode: "practice" });
+const asPractice = (): TeacherCanvas => ({ client: fakeCanvasClient() });
 
 /** A Canvas that answers every request with `status`, counting writes. */
 function failing(status: number) {
   const writes: string[] = [];
   const canvas: TeacherCanvas = {
-    mode: "practice",
     client: canvasClient({
       baseUrl: "https://canvas.test",
       token: "t",
@@ -55,8 +54,8 @@ describe("assignActivity", () => {
         [id],
       )
     )[0];
-  /** The practice Canvas assignment as it stands (an empty update reads it back unchanged). */
-  const inCanvas = (assignmentId: string) => practiceClient().updateAssignment(1101, Number(assignmentId), {});
+  /** The fake Canvas assignment as it stands (an empty update reads it back unchanged). */
+  const inCanvas = (assignmentId: string) => fakeCanvasClient().updateAssignment(1101, Number(assignmentId), {});
 
   beforeEach(async () => {
     db = await testDb();
@@ -70,9 +69,7 @@ describe("assignActivity", () => {
     };
     prof = await actor("prof");
     other = await actor("other");
-    const imported = await importCourse(db, prof, asPractice(), 1101, randomUUID());
-    if (!imported.ok) throw new Error(imported.reason);
-    courseId = imported.courseId;
+    courseId = await linkedCourse(db, prof, 1101);
     activityId = await newActivity(courseId);
   });
 
@@ -153,20 +150,14 @@ describe("assignActivity", () => {
     expect(await row(activityId)).toMatchObject({ status: "draft", canvas_assignment_id: null });
   });
 
-  it("refuses a course that isn't linked to Canvas, or is in the other Canvas", async () => {
+  it("refuses a course that isn't linked to Canvas", async () => {
     const manual = await createCourse(db, prof, { creationKey: randomUUID(), code: "X", title: "X", term: "W", students: [] });
     const unlinked = await newActivity(manual.courseId);
     expect(await assignActivity(db, prof, asPractice(), unlinked, { dueAt: due, lockAt: null, publish: true }, APP)).toMatchObject({
       ok: false,
       problem: "not-linked",
     });
-
-    const real: TeacherCanvas = { client: practiceClient(), mode: "canvas" };
-    expect(await assignActivity(db, prof, real, activityId, { dueAt: due, lockAt: null, publish: true }, APP)).toMatchObject({
-      ok: false,
-      problem: "wrong-canvas",
-    });
-    expect((await row(activityId)).status).toBe("draft");
+    expect((await row(unlinked)).status).toBe("draft");
   });
 
   it("refuses someone who doesn't teach the course", async () => {
@@ -231,7 +222,6 @@ describe("assignActivity", () => {
     expect(await assignSetup(db, prof, asPractice(), activityId)).toMatchObject({ canvasAssignmentId: made.canvasAssignmentId, dueAt: due });
 
     expect(await assignSetup(db, prof, null, activityId)).toMatchObject({ groups: null });
-    expect(await assignSetup(db, prof, { client: practiceClient(), mode: "canvas" }, activityId)).toMatchObject({ groups: null });
     expect(await assignSetup(db, prof, failing(503).canvas, activityId)).toMatchObject({ groups: null });
     expect(await assignSetup(db, other, asPractice(), activityId)).toBeNull();
     expect(await assignSetup(db, prof, asPractice(), await newActivity(courseId, "link-2"))).toMatchObject({ linkedByHand: true });

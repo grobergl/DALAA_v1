@@ -1,7 +1,7 @@
 /**
- * Supabase Auth as a password provider (D-022). Server-side only: it holds the
- * service-role key, which must never reach a browser. Accounts are made through
- * the admin API already confirmed, so no email is ever sent.
+ * Supabase Auth as the password check for admin sign-in (D-022, D-047).
+ * Server-side only: it holds the service-role key, which must never reach a
+ * browser. Admins' accounts and passwords are made in Supabase itself.
  */
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
@@ -25,35 +25,4 @@ export const supabasePasswords: PasswordProvider = {
     if (error && error.code !== "invalid_credentials" && error.status !== 400) throw error;
     return data.user?.email?.toLowerCase() === email;
   },
-
-  async create(email, password) {
-    const { error } = await admin().auth.admin.createUser({ email, password, email_confirm: true });
-    if (!error) return "created";
-    if (error.code === "email_exists" || error.code === "user_already_exists") return "exists";
-    if (error.code === "weak_password") return "weak";
-    throw error;
-  },
-
-  async setPassword(email, password) {
-    const made = await supabasePasswords.create(email, password);
-    if (made !== "exists") return made === "created" ? "set" : "weak";
-    const id = await findUserId(email);
-    if (!id) throw new Error("Supabase says the email exists but no user has it");
-    const { error } = await admin().auth.admin.updateUserById(id, { password, email_confirm: true });
-    if (!error) return "set";
-    if (error.code === "weak_password") return "weak";
-    throw error;
-  },
 };
-
-/** The admin API can't look a user up by email, so page through them. Pilot-sized. */
-async function findUserId(email: string): Promise<string | null> {
-  const perPage = 1000;
-  for (let page = 1; ; page++) {
-    const { data, error } = await admin().auth.admin.listUsers({ page, perPage });
-    if (error) throw error;
-    const found = data.users.find((u) => u.email?.toLowerCase() === email);
-    if (found) return found.id;
-    if (data.users.length < perPage) return null;
-  }
-}

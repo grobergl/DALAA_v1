@@ -4,7 +4,6 @@ import { CaretDown } from "@phosphor-icons/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useRef } from "react";
-import { PracticeTag } from "@/components/practice-tag";
 import type { Tab } from "@/components/tab-match";
 import { useDismiss } from "@/components/use-dismiss";
 import { switchHref, type SwitcherCourse } from "@/courses/switcher";
@@ -48,7 +47,6 @@ export function CourseSwitcher({
               <span className="font-bold">{c.name}</span>
               <span className="text-sm text-muted">{c.term}</span>
             </span>
-            {c.isPractice && <PracticeTag />}
           </Link>
         ))}
         <div className="my-1 border-t border-border" />

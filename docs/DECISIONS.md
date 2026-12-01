@@ -725,13 +725,17 @@ Canvas), and the Okta part of D-016. Updates D-015 and D-020.
   "Connect with Canvas" once, and DALAA uses that token to read course pages
   and files (materials) and to create the Canvas assignment (Assign, D-034).
   That needs a second Canvas developer key (an API key) beside the LTI key.
-- **Retired, in the docs now and in the code in a later cleanup PR** (after
-  the BYU install works): pasted personal Canvas tokens, bringing in a course
-  and its roster over REST, hand-made courses and pasted rosters, practice
-  Canvas (`src/canvas/practice/`), sign-in outside Canvas (Supabase Auth,
-  student self-signup, setting a password), the shared test teacher and
-  student, and the marketing landing page. A small admin-only sign-in stays,
-  so admins can reach Settings and the feedback inbox outside Canvas.
+- **Removed** (decided and docs 2026-11-30; code removed the same day,
+  Nathan: "no need for it"): pasted personal Canvas tokens, bringing in a
+  course and its roster over REST, hand-made courses and pasted rosters,
+  practice Canvas (its fake server lives on only as a test fixture,
+  `src/test/fake-canvas/`), sign-in outside Canvas (student self-signup,
+  setting a password, the shared test teacher and student), and the landing
+  page. What stays outside Canvas: an admin-only email and password sign-in
+  (Supabase verifies the password; only allowlisted admins get in), so admins
+  can reach Settings and the feedback inbox, and the local dev sign-in. No
+  database columns were dropped (`courses.is_practice`,
+  `canvas_connections.mode` stay; migrations are additive only).
 - **Hosting:** Vercel + Supabase now. The target is a BYU server (Node and
   Postgres, the standalone build, D-007); when is decided with BYU.
 - **AI provider, later:** teachers (or BYU) will be able to use their own AI

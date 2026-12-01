@@ -2,12 +2,11 @@ import { randomUUID } from "node:crypto";
 import { beforeEach, describe, expect, it } from "vitest";
 import { canvasClient } from "@/canvas/client";
 import type { TeacherCanvas } from "@/canvas/connection";
-import { importCourse } from "@/canvas/import";
-import { PRACTICE_TOKEN, practiceCanvas } from "@/canvas/practice/server";
+import { PRACTICE_TOKEN, practiceCanvas } from "@/test/fake-canvas/server";
 import { saveGuide } from "@/content/guide";
 import { mergeMaterials, type Material } from "@/content/materials";
 import { saveContent } from "@/content/store";
-import { createCourse } from "@/courses/create";
+import { createCourse, linkedCourse } from "@/test/course";
 import type { Actor } from "@/db/scope";
 import type { Db } from "@/db/types";
 import { testDb } from "@/test/db";
@@ -105,7 +104,6 @@ describe("savePicks", () => {
   let courseId: string;
   const asPractice = (): TeacherCanvas => ({
     client: canvasClient({ baseUrl: "https://dalaa.test/practice-canvas", token: PRACTICE_TOKEN, fetch: async (i, init) => practiceCanvas(new Request(i, init)) }),
-    mode: "practice",
   });
   const paste = (name: string) => ({ kind: "paste" as const, name, text: `${name} body text.` });
 
@@ -121,9 +119,7 @@ describe("savePicks", () => {
     };
     prof = await actor("prof");
     other = await actor("other");
-    const imported = await importCourse(db, prof, asPractice(), 1101, randomUUID());
-    if (!imported.ok) throw new Error(imported.reason);
-    courseId = imported.courseId;
+    courseId = await linkedCourse(db, prof, 1101);
   });
 
   it("returns saved readings and notes in the order ticked, saving Canvas items as readings", async () => {

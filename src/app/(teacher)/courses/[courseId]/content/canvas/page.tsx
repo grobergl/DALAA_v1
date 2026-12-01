@@ -15,10 +15,9 @@ export const metadata: Metadata = { title: "Use a Canvas page or file" };
 
 const PROBLEMS: Record<CourseContentProblem, { title: string; body: string }> = {
   "not-yours": { title: "Canvas won't show this course's pages", body: "Canvas doesn't list you as a teacher of the course this one is connected to." },
-  "not-linked": { title: "This course isn't connected to Canvas", body: "Connect it to its Canvas course first, then pick a page or file from it." },
-  "wrong-canvas": {
-    title: "This course is in the other Canvas",
-    body: "It came from practice Canvas and you're connected to real Canvas, or the other way round. Switch in Settings, then come back.",
+  "not-linked": {
+    title: "This course isn't connected to Canvas",
+    body: "Open DALAA from this course's Canvas menu once, then pick a page or file from it.",
   },
   reconnect: { title: "Canvas didn't accept your connection", body: "Reconnect Canvas, then come back to this page." },
   unavailable: { title: "We couldn't reach Canvas", body: "Try again in a minute." },
@@ -68,13 +67,9 @@ export default async function CanvasContentPage({ params, searchParams }: PagePr
   } else if (!listed.ok) {
     const problem = PROBLEMS[listed.reason];
     const fix =
-      listed.reason === "not-linked" ? (
-        <Link href={`/courses/${course.id}/canvas`} className={buttonStyles.primary}>
-          Connect to Canvas
-        </Link>
-      ) : listed.reason === "reconnect" || listed.reason === "wrong-canvas" ? (
+      listed.reason === "reconnect" ? (
         <a href={connectHref} target="_blank" rel="noreferrer" className={buttonStyles.primary}>
-          {listed.reason === "reconnect" ? "Reconnect Canvas ↗" : "Switch Canvas connection ↗"}
+          Reconnect Canvas ↗
         </a>
       ) : null;
     body = (

@@ -1,17 +1,17 @@
 /**
- * Practice Canvas: answers a subset of the Canvas REST API from practice data,
- * the way Canvas does (Bearer token, per_page + Link pagination, error shapes,
- * 403 throttling). Served at /practice-canvas so the real client code runs
- * unchanged against it. Fake data only; never real students.
+ * A fake Canvas for tests (it was "practice Canvas" in the app until D-047):
+ * answers the Canvas REST API calls DALAA makes from made-up data, the way
+ * Canvas does (Bearer token, per_page + Link pagination, error shapes, 403
+ * throttling), so the real client code runs unchanged against it. Fake data
+ * only; never real students.
  *
- * Assignments are the one thing it writes: kept in this process's memory,
- * so they last until the server restarts.
+ * Assignments are the one thing it writes: kept in this process's memory.
  *
  * Any token starting "practice-" is accepted. "practice-throttled" answers
  * like a throttled Canvas, for testing.
  */
 
-import type { CanvasAssignment } from "../client";
+import { canvasClient, type CanvasAssignment, type CanvasClient } from "@/canvas/client";
 import {
   PRACTICE_ASSIGNMENT_GROUPS,
   PRACTICE_COURSES,
@@ -206,4 +206,13 @@ function paginate<T>(url: URL, items: T[]): Response {
   if (page < last) links.push(link(page + 1, "next"));
   if (page > 1) links.push(link(page - 1, "prev"));
   return json(items.slice((page - 1) * perPage, page * perPage), 200, { Link: links.join(",") });
+}
+
+/** A real Canvas client wired to this fake in-process: no network. */
+export function fakeCanvasClient(token = PRACTICE_TOKEN): CanvasClient {
+  return canvasClient({
+    baseUrl: `https://fake-canvas.local${PRACTICE_PREFIX}`,
+    token,
+    fetch: async (input, init) => practiceCanvas(new Request(input, init)),
+  });
 }

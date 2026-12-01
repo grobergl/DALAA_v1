@@ -9,22 +9,21 @@ const card = (id: string, code: string, extra: Partial<CourseCard> = {}): Course
   title: "Intro",
   term: "Winter 2027",
   students: 0,
-  isPractice: false,
   canvasLinked: false,
   canvasSyncedAt: null,
   ...extra,
 });
 
 describe("switchableCourses", () => {
-  it("lists every other course in the order given, practice ones included", () => {
-    const courses = [card("a", "ACC 200"), card("b", "MBA 501", { isPractice: true }), card("c", "ACC 310")];
+  it("lists every other course in the order given", () => {
+    const courses = [card("a", "ACC 200"), card("b", "MBA 501"), card("c", "ACC 310")];
     expect(switchableCourses(courses, "b")).toEqual([
-      { id: "a", name: "ACC 200", term: "Winter 2027", isPractice: false },
-      { id: "c", name: "ACC 310", term: "Winter 2027", isPractice: false },
+      { id: "a", name: "ACC 200", term: "Winter 2027" },
+      { id: "c", name: "ACC 310", term: "Winter 2027" },
     ]);
     expect(switchableCourses(courses, "a")).toEqual([
-      { id: "b", name: "MBA 501", term: "Winter 2027", isPractice: true },
-      { id: "c", name: "ACC 310", term: "Winter 2027", isPractice: false },
+      { id: "b", name: "MBA 501", term: "Winter 2027" },
+      { id: "c", name: "ACC 310", term: "Winter 2027" },
     ]);
   });
 

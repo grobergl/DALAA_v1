@@ -28,9 +28,11 @@ export default async function DalaaTabPage({ params }: PageProps<"/courses/[cour
   const steps = [
     {
       done: connected,
-      title: "Connect the course to Canvas",
-      detail: connected ? "Grades go to this course's Canvas gradebook." : "So grades can go to the Canvas gradebook.",
-      link: connected ? null : { href: `${base}/canvas`, label: "Connect" },
+      title: "Open DALAA from the course in Canvas",
+      detail: connected
+        ? "Linked: grades go to this course's Canvas gradebook."
+        : "Click Study Chat in the Canvas course menu once, so DALAA links this course and its gradebook.",
+      link: null,
     },
     {
       done: course.students > 0,
