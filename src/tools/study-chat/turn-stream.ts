@@ -74,13 +74,52 @@ export function turnResponse(result: SendResult): { response: Response; settled:
 }
 
 /**
- * The events in a turn response's body. A body that stops before its last
- * event (a dropped connection) ends with `failed`, so the page always offers
- * to send again.
+ * The longest the page waits with nothing arriving before it offers to send
+ * again. The server gives up on a reply well before this (REPLY_LIMITS,
+ * progress.ts: 90 s, plus the checks after it) and frees the turn by then, so
+ * this fires only when the server itself has gone quiet (feedback 45f7b6a1).
  */
-export async function* readTurnEvents(body: ReadableStream<Uint8Array>): AsyncGenerator<TurnEvent> {
+export const SILENCE_LIMIT_MS = 120_000;
+
+/** `body`, ending early (as if dropped) once nothing has arrived for `ms`. */
+function endsWhenQuiet(body: ReadableStream<Uint8Array>, ms: number): ReadableStream<Uint8Array> {
+  const reader = body.getReader();
+  return new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const quiet = new Promise<"quiet">((resolve) => {
+        timer = setTimeout(() => resolve("quiet"), ms);
+      });
+      try {
+        const next = await Promise.race([reader.read(), quiet]);
+        if (next === "quiet") {
+          reader.cancel().catch(() => {});
+          controller.close();
+        } else if (next.done) {
+          controller.close();
+        } else {
+          controller.enqueue(next.value);
+        }
+      } catch (error) {
+        controller.error(error);
+      } finally {
+        clearTimeout(timer);
+      }
+    },
+    cancel(reason) {
+      return reader.cancel(reason);
+    },
+  });
+}
+
+/**
+ * The events in a turn response's body. A body that stops before its last
+ * event (a dropped connection, or nothing for `silenceMs`) ends with
+ * `failed`, so the page always offers to send again.
+ */
+export async function* readTurnEvents(body: ReadableStream<Uint8Array>, silenceMs = SILENCE_LIMIT_MS): AsyncGenerator<TurnEvent> {
   let finished = false;
-  for await (const event of readJsonLines<TurnEvent>(body)) {
+  for await (const event of readJsonLines<TurnEvent>(endsWhenQuiet(body, silenceMs))) {
     if (event.type !== "text") finished = true;
     yield event;
   }

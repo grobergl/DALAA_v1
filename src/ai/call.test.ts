@@ -35,6 +35,40 @@ function replying(text: string, providerMetadata?: Record<string, Record<string,
   });
 }
 
+/** A model whose stream never sends anything (a stalled provider); it ignores the abort signal. */
+const stalling = () =>
+  new MockLanguageModelV4({
+    modelId: "test/model",
+    doStream: async () => ({ stream: new ReadableStream({}) }),
+  });
+
+/** A model that sends `words` and then stalls. */
+const stallingAfter = (words: string) =>
+  new MockLanguageModelV4({
+    modelId: "test/model",
+    doStream: async () => ({
+      stream: new ReadableStream({
+        start(c) {
+          c.enqueue({ type: "text-start", id: "t" });
+          c.enqueue({ type: "text-delta", id: "t", delta: words });
+        },
+      }),
+    }),
+  });
+
+/** Fails its first call with a passing provider error, then answers. */
+function failingOnce(text: string) {
+  const answers = replying(text);
+  let calls = 0;
+  return new MockLanguageModelV4({
+    modelId: "test/model",
+    doStream: async (options) => {
+      if (calls++ === 0) throw new Error("provider hiccup");
+      return answers.doStream(options);
+    },
+  });
+}
+
 const failing = new MockLanguageModelV4({
   modelId: "test/model",
   doGenerate: async () => {
@@ -116,6 +150,48 @@ describe("AI calls", () => {
     for (const row of all) {
       expect(row).toMatchObject({ ok: false, input_tokens: null, output_tokens: null, cost_usd: null });
     }
+  });
+
+  describe("with time limits", () => {
+    const limits = { firstTextMs: 50, totalMs: 400, retries: 1 };
+    const read = async (stream: AsyncIterable<string>) => {
+      let text = "";
+      for await (const part of stream) text += part;
+      return text;
+    };
+
+    it("gives up on a model that never answers, after one more try", async () => {
+      const model = stalling();
+      const started = Date.now();
+      const { textStream, done } = streamReply(db, model, { purpose: "chat.reply" }, { prompt: "Hi" }, limits);
+      await expect(done).rejects.toThrow(/No reply within/);
+      expect(await read(textStream)).toBe("");
+      expect(Date.now() - started).toBeLessThan(400);
+      expect(model.doStreamCalls).toHaveLength(2);
+    });
+
+    it("tries again when a call fails before any text, and the reader sees only the answer", async () => {
+      const model = failingOnce("second time lucky");
+      const { textStream, done } = streamReply(db, model, { purpose: "chat.reply" }, { prompt: "Hi" }, limits);
+      expect(await read(textStream)).toBe("second time lucky");
+      expect(await done).toBe("second time lucky");
+      expect(model.doStreamCalls).toHaveLength(2);
+    });
+
+    it("doesn't try again once text has reached the reader, and stops at the total limit", async () => {
+      const model = stallingAfter("Half a");
+      const { textStream, done } = streamReply(db, model, { purpose: "chat.reply" }, { prompt: "Hi" }, { ...limits, totalMs: 150 });
+      await expect(done).rejects.toThrow(/No full reply within/);
+      expect(await read(textStream)).toBe("Half a");
+      expect(model.doStreamCalls).toHaveLength(1);
+    });
+
+    it("without limits, a failure isn't retried", async () => {
+      const model = failingOnce("never seen");
+      const { done } = streamReply(db, model, { purpose: "chat.reply" }, { prompt: "Hi" });
+      await expect(done).rejects.toThrow(/provider hiccup/);
+      expect(model.doStreamCalls).toHaveLength(1);
+    });
   });
 
   it("returns a validated object, and refuses one that doesn't match the schema", async () => {

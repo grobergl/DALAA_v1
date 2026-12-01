@@ -62,11 +62,15 @@ export function canvasConfig(appUrl: string) {
         settings: {
           text: COURSE_MENU_LABEL,
           placements: [
+            // Teacher-only (Nathan, 2026-12-01, D-020): students reach their
+            // work through Canvas assignments, never DALAA's course menu entry.
+            // Canvas reads this when the developer key is saved again.
             {
               placement: "course_navigation",
               message_type: "LtiResourceLinkRequest",
               target_link_uri: launch,
               text: COURSE_MENU_LABEL,
+              visibility: "admins",
             },
             {
               placement: "assignment_selection",

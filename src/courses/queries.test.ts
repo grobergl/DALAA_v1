@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { testDb } from "@/test/db";
 import type { Actor } from "@/db/scope";
 import { createCourse } from "@/test/course";
-import { getTaughtCourse, listRoster, listTakenCourses, listTaughtCourses, notTeachingReason } from "./queries";
+import { getTaughtCourse, listRoster, listTakenCourses, listTaughtCourses, notTeachingReason, studentLanding } from "./queries";
 
 describe("listTaughtCourses", () => {
   it("lists only the teacher's courses, counting active students", async () => {
@@ -149,5 +149,39 @@ describe("notTeachingReason", () => {
 
   it("keeps the plain refusal for staff who don't teach the course", () => {
     expect(notTeachingReason(actor(true))).toBe("That course isn't one you teach.");
+  });
+});
+
+describe("studentLanding", () => {
+  it("sends a student on a teacher's course page to their own view of it, or home; staff keep the 404", async () => {
+    const db = await testDb();
+    const [{ id: inst }] = await db.query<{ id: string }>("select id from institutions");
+    const actorFor = async (netId: string, isStaff = false): Promise<Actor> => {
+      const [{ id }] = await db.query<{ id: string }>(
+        "insert into users (institution_id, external_id, display_name) values ($1, $2, $2) returning id",
+        [inst, netId],
+      );
+      return { userId: id, institutionId: inst, netId, displayName: netId, isStaff, isAdmin: false };
+    };
+    const prof = await actorFor("prof", true);
+    const takes = await actorFor("s1");
+    const elsewhere = await actorFor("s2");
+    const dropped = await actorFor("s3");
+    const [{ id: course }] = await db.query<{ id: string }>(
+      "insert into courses (institution_id, code, title, term, created_by) values ($1, 'ACC 200', 'T', 'Winter 2027', $2) returning id",
+      [inst, prof.userId],
+    );
+    await db.query("insert into course_members (course_id, user_id, role) values ($1, $2, 'student')", [course, takes.userId]);
+    await db.query("insert into course_members (course_id, user_id, role, status) values ($1, $2, 'student', 'flagged')", [
+      course,
+      dropped.userId,
+    ]);
+
+    expect(await studentLanding(db, takes, course)).toBe(`/?course=${course}`);
+    expect(await studentLanding(db, elsewhere, course)).toBe("/");
+    expect(await studentLanding(db, dropped, course)).toBe("/");
+    expect(await studentLanding(db, takes, "not-a-uuid")).toBe("/");
+    expect(await studentLanding(db, prof, course)).toBeNull();
+    expect(await studentLanding(db, await actorFor("other-prof", true), course)).toBeNull();
   });
 });

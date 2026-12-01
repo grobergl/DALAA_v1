@@ -9,6 +9,15 @@ export type ReleaseNote = { date: string; changes: string[] };
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    date: "2026-12-01",
+    changes: [
+      "A Study Chat reply can no longer leave a student looking at the typing dots forever. If the AI doesn't answer in time, DALAA tries once more on its own; if it still doesn't, the student sees \"Send again\", and the failed try doesn't count against their messages.",
+      "Inside Canvas, a student's assignment page no longer shows DALAA's own \"Your assignments\" and \"Back to Canvas\" links; Canvas's menus do the navigating, and \"Back to Canvas\" no longer opens Canvas inside itself. The \"Study Chat\" entry in the course menu is now for teachers only; students open activities from their assignments. And pressing Back after switching to Student View now lands on the student's view instead of \"page not found\".",
+      "A practice run with an AI student no longer waits on an AI that stops answering: it gives up after a set time and one more try. When it stops early, it keeps the conversation so far on screen and says which side didn't answer (the AI playing the student, or your chat's character) and that it didn't run out of messages. A run that reaches the chat's message limit says so and is graded as usual.",
+      "The Feedback panel's picture of the page now works on a page that was open before DALAA was updated. If it still can't take one, it says so and asks you to reload the page to include a picture, instead of quietly saying \"No picture\"; your report can still be sent without one.",
+    ],
+  },
+  {
     date: "2026-11-30",
     changes: [
       "DALAA now works only through Canvas. Add a course by opening DALAA from it in Canvas (Study Chat in the course menu); students open activities from their Canvas assignments. Setting up a course by hand, practice Canvas, pasting a Canvas token and signing in with a password are gone. To pick Canvas pages and files as materials, or to use Assign, click Connect with Canvas once.",

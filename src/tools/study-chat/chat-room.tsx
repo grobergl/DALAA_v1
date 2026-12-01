@@ -10,7 +10,7 @@ import type { Exchange } from "./prompt";
 import { finishChatAction } from "./student-actions";
 import { ENDED, REPLY_FAILED } from "./student-messages";
 import { MAX_MESSAGE_LENGTH, type StudentChatView, type StudentProgress } from "./student-view";
-import { readTurnEvents } from "./turn-stream";
+import { readTurnEvents, SILENCE_LIMIT_MS } from "./turn-stream";
 
 /** The message waiting for its reply. `key` is reused when it's sent again, so a retry never counts twice. */
 type Pending = { key: string; message: string; reply: string; failed: string | null };
@@ -106,15 +106,21 @@ export function ChatRoom({
     setNow(Date.now());
     setStartedAt((s) => s ?? new Date().toISOString());
     let res: Response;
+    // A request that never answers at all ends like a quiet stream (turn-stream.ts).
+    const gaveUp = new AbortController();
+    const timer = setTimeout(() => gaveUp.abort(), SILENCE_LIMIT_MS);
     try {
       res = await fetch(`/api/study-chat/${activityId}/turn`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ clientKey: key, message }),
+        signal: gaveUp.signal,
       });
     } catch {
       setPending({ key, message, reply: "", failed: REPLY_FAILED });
       return;
+    } finally {
+      clearTimeout(timer);
     }
     if (!res.ok || !res.body) {
       const { reason } = (await res.json().catch(() => ({}))) as { reason?: string };
@@ -149,7 +155,7 @@ export function ChatRoom({
       // The connection dropped mid-reply; handled below.
     }
     // The answer never came (the connection dropped, or the server stopped):
-    // offer to send again rather than wait forever (feedback ed9b0fac). Sending
+    // offer to send again rather than wait forever (feedback ed9b0fac, 45f7b6a1). Sending
     // again uses the same key, so a reply that was saved comes back without
     // counting twice.
     if (!settled) setPending({ key, message, reply: "", failed: REPLY_FAILED });

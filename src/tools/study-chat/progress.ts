@@ -11,7 +11,7 @@
 
 import type { LanguageModel } from "ai";
 import { z } from "zod";
-import { generateStructured, type AiCallContext } from "@/ai/call";
+import { generateStructured, type AiCallContext, type ReplyLimits } from "@/ai/call";
 import type { Db } from "@/db/types";
 import type { Exchange } from "./prompt";
 import type { StudyChatSettings } from "./schema";
@@ -29,6 +29,15 @@ export type ChatProgress = { touchpoints: Tracked[]; position: Tracked | null };
  * leave the chat stuck on "Waiting for the reply" (feedback ed9b0fac).
  */
 export const CHECK_TIMEOUT_MS = 20_000;
+
+/**
+ * How long the AI's reply may take (chat.ts, and the sample-student trial):
+ * the first words within 30 s, the whole reply within 90 s, with one more try
+ * when a call fails before any words arrive. A stalled call used to leave the
+ * typing dots up until the function died (feedback 45f7b6a1). 90 s plus the
+ * checks stays well inside the route's maxDuration (180 s).
+ */
+export const REPLY_LIMITS: ReplyLimits = { firstTextMs: 30_000, totalMs: 90_000, retries: 1 };
 
 /** Touchpoints and positions are matched by name, ignoring case and spacing. */
 export const itemKey = (label: string) => label.trim().replace(/\s+/g, " ").toLowerCase();

@@ -2,6 +2,7 @@
 
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { dataUrlBytes } from "@/feedback/annotate";
+import { once, pictureProblem } from "@/feedback/capture";
 import { PRIORITY_TONE } from "./priority-tone";
 import { KINDS, NOTE_MAX, PRIORITIES, SCREENSHOT_MAX_BYTES, type Kind, type Priority, type ReportInput } from "@/feedback/report";
 import { installRing } from "@/feedback/ring";
@@ -28,23 +29,32 @@ function showLiveValue(cloned: Node) {
 }
 
 /**
- * A JPEG of the page as the person sees it, without this panel, small enough
- * for the server to keep; NULL when it can't be taken. The library loads only
- * when someone opens the panel.
+ * The screenshot library, fetched once. The page asks for it soon after it
+ * opens, so a deploy that happens while the page stays open can't take it away
+ * (feedback 31dee5c9); opening the panel asks again if that early load failed.
  */
-async function capturePage(): Promise<string | null> {
+const screenshotCode = once(() => import("modern-screenshot"));
+
+type Picture = { shot: string | null; problem: string | null };
+
+/**
+ * A JPEG of the page as the person sees it, without this panel, small enough
+ * for the server to keep; NULL when it can't be taken, with a plain note when
+ * the reason is one the person can fix (reloading after a deploy).
+ */
+async function capturePage(): Promise<Picture> {
   try {
-    const { domToJpeg } = await import("modern-screenshot");
+    const { domToJpeg } = await screenshotCode();
     const skip = (node: Node) => !(node instanceof HTMLElement && node.dataset.feedback !== undefined);
     const base = { filter: skip, onCloneEachNode: showLiveValue, backgroundColor: getComputedStyle(document.body).backgroundColor };
     for (const [scale, quality] of [[Math.min(window.devicePixelRatio, 1.5), 0.75], [0.75, 0.6], [0.5, 0.5]]) {
       const shot = await domToJpeg(document.body, { ...base, scale, quality });
-      if (dataUrlBytes(shot) <= SCREENSHOT_MAX_BYTES) return shot;
+      if (dataUrlBytes(shot) <= SCREENSHOT_MAX_BYTES) return { shot, problem: null };
     }
-    return null;
+    return { shot: null, problem: null };
   } catch (error) {
     console.warn("Feedback: couldn't take a picture of the page", error);
-    return null;
+    return { shot: null, problem: pictureProblem(error) };
   }
 }
 
@@ -63,6 +73,7 @@ export function FeedbackButton() {
   const [priority, setPriority] = useState<Priority>("p1");
   const [note, setNote] = useState("");
   const [shot, setShot] = useState<string | null>(null);
+  const [shotProblem, setShotProblem] = useState<string | null>(null);
   const [capturing, setCapturing] = useState(false);
   const [includeShot, setIncludeShot] = useState(true);
   const [marking, setMarking] = useState(false);
@@ -74,12 +85,14 @@ export function FeedbackButton() {
   function prime() {
     if (capture.current) return;
     setCapturing(true);
-    const taking: Promise<string | null> = capturePage().then((s) => {
+    setShotProblem(null);
+    const taking: Promise<string | null> = capturePage().then((p) => {
       if (capture.current === taking) {
-        setShot(s);
+        setShot(p.shot);
+        setShotProblem(p.problem);
         setCapturing(false);
       }
-      return s;
+      return p.shot;
     });
     capture.current = taking;
   }
@@ -92,6 +105,17 @@ export function FeedbackButton() {
     setProblem(null);
     dialog.current?.showModal();
   }
+
+  // Fetch the screenshot code once the page has settled, before a deploy can replace it.
+  useEffect(() => {
+    const warm = () => void screenshotCode().catch(() => {});
+    if ("requestIdleCallback" in window) {
+      const id = requestIdleCallback(warm, { timeout: 5000 });
+      return () => cancelIdleCallback(id);
+    }
+    const id = setTimeout(warm, 2000);
+    return () => clearTimeout(id);
+  }, []);
 
   const openFromAnywhere = useEffectEvent(open);
   useEffect(() => {
@@ -116,6 +140,7 @@ export function FeedbackButton() {
     if (!jpeg) return;
     capture.current = Promise.resolve(jpeg);
     setShot(jpeg);
+    setShotProblem(null);
     setAnnotated(true);
   }
 
@@ -124,6 +149,7 @@ export function FeedbackButton() {
   function closed() {
     capture.current = null;
     setShot(null);
+    setShotProblem(null);
     setCapturing(false);
     setAnnotated(false);
     if (status !== "sent") return;
@@ -269,6 +295,11 @@ export function FeedbackButton() {
                   <span className="text-sm text-muted">{capturing ? "Taking picture…" : "No picture"}</span>
                 ))}
             </div>
+            {includeShot && shotProblem && !capturing && (
+              <p role="status" className="-mt-2 rounded-control bg-warn-soft px-3 py-2 text-sm text-warn-text">
+                {shotProblem}
+              </p>
+            )}
             {problem && (
               <p role="alert" className="rounded-control bg-danger-soft px-3 py-2 text-sm text-danger">
                 {problem}

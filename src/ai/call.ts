@@ -121,36 +121,90 @@ export async function generateReply(
 }
 
 /**
+ * How long a streamed reply may take. `firstTextMs`: the first words must
+ * arrive within this, each try. `totalMs`: the whole reply, retry included.
+ * `retries`: tries again this many times when a call fails before any text
+ * arrived (a passing provider error); once text has reached the student, a
+ * failure is final.
+ */
+export type ReplyLimits = { firstTextMs: number; totalMs: number; retries: number };
+
+const timedOut = (what: string, ms: number) => new Error(`${what} within ${Math.round(ms / 1000)} s`);
+
+/**
  * A text reply as it's written, for the student chat. Read `textStream` (or
  * hand the result to a route response); `done` resolves with the full text
- * once the ledger is written, or rejects if the call failed.
+ * once the ledger is written, or rejects if the call failed. With `limits`, a
+ * stalled call gives up instead of hanging (feedback 45f7b6a1). The call runs
+ * whether or not anyone reads `textStream`.
  */
-export function streamReply(db: Db, model: LanguageModel, ctx: AiCallContext, prompt: Prompt) {
+export function streamReply(db: Db, model: LanguageModel, ctx: AiCallContext, prompt: Prompt, limits?: ReplyLimits) {
   const { callbacks, settled } = ledger(db, ctx);
-  let failure: unknown;
-  const result = streamText({
-    model,
-    ...prompt,
-    ...callbacks,
-    onError: ({ error }) => {
-      failure = error;
+  let out!: ReadableStreamDefaultController<string>;
+  const textStream = new ReadableStream<string>({
+    start(c) {
+      out = c;
     },
   });
+  const total = new AbortController();
+  const totalTimer = limits && setTimeout(() => total.abort(timedOut("No full reply", limits.totalMs)), limits.totalMs);
+
+  /** One call. Its text goes straight to `textStream`; `wrote` says whether any did. */
+  const once = async (): Promise<{ text: string; failure: unknown }> => {
+    const first = new AbortController();
+    const firstTimer = limits && setTimeout(() => first.abort(timedOut("No reply", limits.firstTextMs)), limits.firstTextMs);
+    const signals = [total.signal, first.signal, ...(prompt.abortSignal ? [prompt.abortSignal] : [])];
+    const abortSignal = AbortSignal.any(signals);
+    let failure: unknown;
+    let text = "";
+    try {
+      const result = streamText({
+        model,
+        ...prompt,
+        abortSignal,
+        ...callbacks,
+        onError: ({ error }) => {
+          failure ??= error;
+        },
+      });
+      for await (const part of result.fullStream) {
+        if (part.type === "text-delta") {
+          clearTimeout(firstTimer);
+          text += part.text;
+          out.enqueue(part.text);
+        } else if (part.type === "error") {
+          failure ??= part.error;
+        } else if (part.type === "abort") {
+          failure ??= abortSignal.reason ?? new Error("The reply was stopped");
+        }
+      }
+    } catch (error) {
+      failure ??= error;
+    } finally {
+      clearTimeout(firstTimer);
+    }
+    // A stalled provider may end its stream quietly once aborted.
+    if (failure === undefined && abortSignal.aborted) failure = abortSignal.reason;
+    return { text, failure };
+  };
+
   const done = (async () => {
     try {
-      // On a failed call the SDK rejects `text` with a generic "No output
-      // generated"; the provider's own error from onError is the one to report.
-      const text = await Promise.resolve(result.text).catch((error: unknown) => {
-        throw failure ?? error;
-      });
-      if (failure) throw failure;
-      return text;
+      for (let tries = 0; ; tries++) {
+        const { text, failure } = await once();
+        if (failure === undefined) return text;
+        const retry = limits && tries < limits.retries && text === "" && !total.signal.aborted && !prompt.abortSignal?.aborted;
+        if (!retry) throw failure;
+        console.error(`${ctx.purpose}: trying again after:`, failure instanceof Error ? failure.message : failure);
+      }
     } finally {
+      clearTimeout(totalTimer);
+      out.close();
       await settled();
     }
   })();
   done.catch(() => {}); // a caller that only streams still gets the failure through `done`
-  return { textStream: result.textStream, result, done };
+  return { textStream: textStream as AsyncIterable<string> & ReadableStream<string>, done };
 }
 
 /** An object matching `schema` (drafting settings, grading). Throws if the model's answer doesn't validate. */

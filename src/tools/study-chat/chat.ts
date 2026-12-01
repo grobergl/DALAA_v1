@@ -19,7 +19,7 @@ import type { Actor } from "@/db/scope";
 import type { Db } from "@/db/types";
 import { STUDY_CHAT } from "./create";
 import { ADD_WORK_FIRST, ENDED, REPLY_FAILED } from "./student-messages";
-import { CHECK_TIMEOUT_MS, studentProgress, trackProgress } from "./progress";
+import { CHECK_TIMEOUT_MS, REPLY_LIMITS, studentProgress, trackProgress } from "./progress";
 import { chatMessages, chatSystemPrompt, type Exchange } from "./prompt";
 import { StudyChatSettings } from "./schema";
 import { MAX_MESSAGE_LENGTH, type StudentProgress } from "./student-view";
@@ -227,6 +227,7 @@ export async function sendTurn(
     models.reply,
     { purpose: "chat.reply", userId: actor.userId, courseId: chat.activity.courseId },
     { system: chatSystemPrompt(chat.settings, chat.activity.readings, guides, work), messages: chatMessages(history, message) },
+    REPLY_LIMITS,
   );
   const done = (async (): Promise<TurnOutcome> => {
     try {

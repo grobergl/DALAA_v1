@@ -16,7 +16,9 @@ account (or a course) by its client id. The config asks for:
 
 - **Placements:**
   - `course_navigation` ("Study Chat" in the course menu: how teachers open
-    DALAA)
+    DALAA). Teacher-only (`visibility: "admins"`, D-020): students open
+    DALAA from their assignments. After changing it, re-save the developer
+    key so Canvas picks it up.
   - `assignment_selection` and `submission_type_selection` (adding a DALAA
     activity as a Canvas assignment)
 - **Scopes:**

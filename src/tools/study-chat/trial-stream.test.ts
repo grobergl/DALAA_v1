@@ -25,6 +25,10 @@ describe("trialResponse + readTrialEvents", () => {
 
   it("ends with the reason when the run fails", async () => {
     expect(await events(respond([], { ok: false, reason: "Busy." }).body!)).toEqual([{ type: "failed", reason: "Busy." }]);
+    // A run that stopped midway sends the conversation it had, so the page keeps showing it.
+    expect(await events(respond([], { ok: false, reason: "Stopped.", turns: trial.turns }).body!)).toEqual([
+      { type: "failed", reason: "Stopped.", turns: trial.turns },
+    ]);
   });
 
   it("says the run was cut off when the events stop before the end, keeping what came", async () => {

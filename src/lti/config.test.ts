@@ -37,6 +37,16 @@ describe("canvasConfig", () => {
     const nav = config.extensions[0].settings.placements.find((p) => p.placement === "course_navigation");
     expect(nav?.text).toBe(COURSE_MENU_LABEL);
   });
+
+  it("shows the course menu entry to teachers only; assignment placements stay open", () => {
+    const placements = config.extensions[0].settings.placements;
+    const visibility = Object.fromEntries(placements.map((p) => [p.placement, "visibility" in p ? p.visibility : undefined]));
+    expect(visibility).toEqual({
+      course_navigation: "admins",
+      assignment_selection: undefined,
+      submission_type_selection: undefined,
+    });
+  });
 });
 
 describe("appUrlFromHeaders", () => {

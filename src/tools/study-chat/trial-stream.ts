@@ -5,10 +5,11 @@
  * they can't drift. No server imports: the review screen reads with it.
  */
 
+import type { Exchange } from "./prompt";
 import type { Trial, TrialOutcome, TrialStep } from "./trial";
 import { jsonLine, ndjson, readJsonLines } from "@/lib/ndjson";
 
-export type TrialEvent = TrialStep | { type: "done"; trial: Trial & { ending: string } } | { type: "failed"; reason: string };
+export type TrialEvent = TrialStep | { type: "done"; trial: Trial & { ending: string } } | { type: "failed"; reason: string; turns?: Exchange[] };
 
 /** What the page says when the run's events stop before its end: the server was cut off or the connection dropped. */
 export const TRIAL_CUT_OFF = "The practice run stopped before it finished. The conversation so far is below; try again.";
@@ -30,7 +31,7 @@ export function trialResponse(run: (send: (step: TrialStep) => void) => Promise<
         }
       };
       const outcome = await run(send);
-      send(outcome.ok ? { type: "done", trial: { ...outcome.trial, ending: ending(outcome.trial) } } : { type: "failed", reason: outcome.reason });
+      send(outcome.ok ? { type: "done", trial: { ...outcome.trial, ending: ending(outcome.trial) } } : { type: "failed", reason: outcome.reason, turns: outcome.turns });
       if (open) controller.close();
     },
     cancel() {
