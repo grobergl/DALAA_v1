@@ -30,6 +30,12 @@ describe("feedbackArea", () => {
     expect(at(`${course}/grading?view=insights`)).toBe("results/insights");
     expect(at(`${course}/grading/insights/928ed615-4e6a-48a0-99dd-913076e0789b`)).toBe("results/insights");
     expect(at(`${course}/dalaa`)).toBe("setup/setup");
+    // The same tabs under their names since 2026-11-30.
+    expect(at(`${course}/results?view=insights`)).toBe("results/insights");
+    expect(at(`${course}/results/insights/928ed615-4e6a-48a0-99dd-913076e0789b`)).toBe("results/insights");
+    expect(at(`${course}/results/attempts/x`)).toBe("results/chat");
+    expect(at(`${course}/results`)).toBe("results/grades");
+    expect(at(`${course}/setup`)).toBe("setup/setup");
     expect(at(`${course}/students`)).toBe("setup/students");
     expect(at(`${course}/add-to-canvas`)).toBe("setup/canvas");
     expect(at(`${course}/help`)).toBe("help/help");

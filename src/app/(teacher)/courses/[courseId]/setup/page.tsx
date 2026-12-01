@@ -16,7 +16,7 @@ export const metadata: Metadata = { title: "Course setup" };
  * course ready, and the course's setup (class list, Canvas). Every checklist
  * item reads stored state; nothing is assumed.
  */
-export default async function DalaaTabPage({ params }: PageProps<"/courses/[courseId]/dalaa">) {
+export default async function SetupTabPage({ params }: PageProps<"/courses/[courseId]/setup">) {
   const { actor, course } = await loadTaughtCourse((await params).courseId);
   const base = `/courses/${course.id}`;
   const [activities, fromLti] = await Promise.all([

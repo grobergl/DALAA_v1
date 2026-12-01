@@ -82,10 +82,15 @@ export function feedbackArea(url: string): Place {
     if (rest.startsWith("/activities")) return place("activities", "list");
     if (/^\/materials\/(new|case-writer)(\/|$)/.test(rest)) return place("materials", "add");
     if (rest.startsWith("/materials")) return place("materials", "list");
-    if (rest.startsWith("/grading/insights") || (rest === "/grading" && view === "insights")) return place("results", "insights");
-    if (rest.startsWith("/grading/attempts")) return place("results", "chat");
-    if (rest.startsWith("/grading")) return place("results", "grades");
-    if (rest.startsWith("/dalaa")) return place("setup", "setup");
+    // Reports sent before 2026-11-30 carry the old folder names: /grading (Results) and /dalaa (Setup).
+    const results = rest.match(/^\/(?:results|grading)(\/.*)?$/);
+    if (results) {
+      const sub = results[1] ?? "";
+      if (sub.startsWith("/insights") || (sub === "" && view === "insights")) return place("results", "insights");
+      if (sub.startsWith("/attempts")) return place("results", "chat");
+      return place("results", "grades");
+    }
+    if (rest === "/setup" || rest === "/dalaa") return place("setup", "setup");
     if (rest.startsWith("/students")) return place("setup", "students");
     if (rest.startsWith("/canvas") || rest.startsWith("/add-to-canvas")) return place("setup", "canvas");
     if (rest.startsWith("/help")) return place("help", "help");

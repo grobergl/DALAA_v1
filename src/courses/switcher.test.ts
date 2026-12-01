@@ -42,8 +42,8 @@ describe("switchHref", () => {
   const tabs: Tab[] = [
     { href: from, label: "Activities", exact: true, also: [`${from}/activities`, `${from}/add-to-canvas`] },
     { href: `${from}/materials`, label: "Materials", also: [`${from}/content`] },
-    { href: `${from}/grading`, label: "Results" },
-    { href: `${from}/dalaa`, label: "Setup", also: [`${from}/students`, `${from}/canvas`] },
+    { href: `${from}/results`, label: "Results" },
+    { href: `${from}/setup`, label: "Setup", also: [`${from}/students`, `${from}/canvas`] },
   ];
   const to = (path: string) => switchHref(tabs, path, from, "two");
 
@@ -51,17 +51,17 @@ describe("switchHref", () => {
     expect(to(from)).toBe("/courses/two");
     expect(to(`${from}/materials`)).toBe("/courses/two/materials");
     expect(to(`${from}/materials/m1/edit`)).toBe("/courses/two/materials");
-    expect(to(`${from}/grading`)).toBe("/courses/two/grading");
-    expect(to(`${from}/grading/act1`)).toBe("/courses/two/grading");
-    expect(to(`${from}/dalaa`)).toBe("/courses/two/dalaa");
+    expect(to(`${from}/results`)).toBe("/courses/two/results");
+    expect(to(`${from}/results/act1`)).toBe("/courses/two/results");
+    expect(to(`${from}/setup`)).toBe("/courses/two/setup");
   });
 
   it("maps a page that belongs to a tab to that tab", () => {
     expect(to(`${from}/activities/act1`)).toBe("/courses/two");
     expect(to(`${from}/add-to-canvas`)).toBe("/courses/two");
     expect(to(`${from}/content/c1`)).toBe("/courses/two/materials");
-    expect(to(`${from}/students`)).toBe("/courses/two/dalaa");
-    expect(to(`${from}/canvas`)).toBe("/courses/two/dalaa");
+    expect(to(`${from}/students`)).toBe("/courses/two/setup");
+    expect(to(`${from}/canvas`)).toBe("/courses/two/setup");
   });
 
   it("opens Activities from a page on no tab", () => {

@@ -50,7 +50,7 @@ export async function sendGradesAction(form: FormData): Promise<void> {
     includeLowered: confirmed && form.get("includeLowered") === "1",
     onlyIfClean: !confirmed,
   });
-  const grading = `/courses/${courseId}/grading`;
+  const grading = `/courses/${courseId}/results`;
   if (!result.ok && result.reason === "needs_preview") {
     redirect(`${grading}/send/${activityId}?${new URLSearchParams({ key: clientKey })}`);
   }

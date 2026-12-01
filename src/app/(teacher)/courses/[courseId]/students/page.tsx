@@ -51,7 +51,7 @@ export default async function CourseStudentsPage({
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-1">
-        <Link href={`/courses/${course.id}/dalaa`} className="text-sm text-accent-text hover:underline">
+        <Link href={`/courses/${course.id}/setup`} className="text-sm text-accent-text hover:underline">
           ‹ Setup
         </Link>
         <h2 className="text-2xl font-normal">Class list</h2>

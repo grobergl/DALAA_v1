@@ -23,11 +23,11 @@ type Query = Record<string, string | string[] | undefined>;
  * assignment, what's in Canvas and what isn't, disputes to answer, each
  * grade opened beside it) and Insights.
  */
-export default async function ResultsPage({ params, searchParams }: PageProps<"/courses/[courseId]/grading">) {
+export default async function ResultsPage({ params, searchParams }: PageProps<"/courses/[courseId]/results">) {
   const { actor, course } = await loadTaughtCourse((await params).courseId);
   const q = await searchParams;
   const view = resultsView(q.view);
-  const base = `/courses/${course.id}/grading`;
+  const base = `/courses/${course.id}/results`;
   const [book, linked] = await Promise.all([getGradebook(db(), actor, course.id), isLtiCourse(db(), course.id)]);
 
   if (book.columns.length === 0) {

@@ -26,8 +26,8 @@ export default async function CourseLayout({ children, params }: LayoutProps<"/c
       also: [`${base}/activities`, `${base}/add-to-canvas`],
     },
     { href: `${base}/materials`, label: "Materials", also: [`${base}/content`] },
-    { href: `${base}/grading`, label: "Results" },
-    { href: `${base}/dalaa`, label: "Setup", also: [`${base}/students`] },
+    { href: `${base}/results`, label: "Results" },
+    { href: `${base}/setup`, label: "Setup", also: [`${base}/students`] },
     { href: `${base}/help`, label: "Help" },
   ];
   // Inside Canvas, Canvas's own course menu does the switching.

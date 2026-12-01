@@ -17,11 +17,11 @@ export function gradebookPath(courseId: string, opts: { assignment?: string; ope
   if (opts.open) q.set("open", opts.open);
   if (opts.from) q.set("from", opts.from);
   const query = q.toString();
-  return `/courses/${courseId}/grading${query ? `?${query}` : ""}`;
+  return `/courses/${courseId}/results${query ? `?${query}` : ""}`;
 }
 
 /** One assignment's grades: the Gradebook with only its column (feedback 12f80baa). */
 export const gradesPath = (courseId: string, activityId: string) => gradebookPath(courseId, { assignment: activityId });
 
 /** One assignment's Insights page. */
-export const insightsPath = (courseId: string, activityId: string) => `/courses/${courseId}/grading/insights/${activityId}`;
+export const insightsPath = (courseId: string, activityId: string) => `/courses/${courseId}/results/insights/${activityId}`;
