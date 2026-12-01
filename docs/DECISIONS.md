@@ -168,6 +168,13 @@ sent, Canvas edits reported not overwritten, points mismatch refuses) apply to
 AGS unchanged. LTI code is written fresh from the spec, not copied from
 Scholarly. Instructors arriving by LTI are admitted as staff for that course
 without the allowlist (Canvas has already said who teaches it).
+- **The course menu entry is teacher-only** (*2026-12-01, Nathan*, feedback
+  715a609b and cb895ef7): the `course_navigation` placement has
+  `visibility: "admins"` (`src/lti/config.ts`). Students reach DALAA only
+  through their Canvas assignments; the assignment placements are unchanged.
+  Canvas picks this up when the developer key is saved again. A student who
+  still lands on a teacher's course page (Back inside the frame after Student
+  View) goes to their own view of that course, not a 404.
 
 ### D-021 · Study Chat is the first tool, with modes
 *2026-10-29, Nathan.* Answers D-008 for the gitgrade test build.
@@ -325,6 +332,11 @@ reach production before the code) and those were test attempts anyway.
 - **One course-menu entry, "AI Activities"** (`COURSE_MENU_LABEL`), with tabs
   inside it: Assigned Activities · Materials · Grading · DALAA. Canvas allows
   each tool only one menu entry, and three tools would mean three keys per school.
+- **Inside Canvas, students navigate with Canvas only** (*2026-12-01, Nathan*,
+  feedback 715a609b): a framed assignment page shows neither "← Your
+  assignments" nor "Back to Canvas" (the latter opened Canvas inside Canvas's
+  own frame). Opened on its own, both stay, and "Back to Canvas" replaces the
+  whole window (`target="_top"`).
 - Instructure UI was considered. The mockup is plain CSS, and the tokens get
   the look without a large dependency, so we're not using it for now.
 

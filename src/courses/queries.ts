@@ -1,3 +1,4 @@
+import { studentHomePath } from "@/attempts/store";
 import { and, coursesTakenBy, coursesTaughtBy, type Actor } from "@/db/scope";
 import type { Db } from "@/db/types";
 
@@ -68,6 +69,21 @@ export async function getTaughtCourse(db: Db, actor: Actor, courseId: string): P
     where.values,
   );
   return course ?? null;
+}
+
+/**
+ * Where a student who lands on a teacher's course page goes instead of a 404:
+ * their own view of that course when they take it, else the student home.
+ * Pressing Back inside Canvas's frame after switching to Student View does
+ * this (feedback cb895ef7). Null for staff, who keep the plain 404 so course
+ * ids don't leak.
+ */
+export async function studentLanding(db: Db, actor: Actor, courseId: string): Promise<string | null> {
+  if (actor.isStaff) return null;
+  if (!UUID.test(courseId)) return "/";
+  const where = and({ text: "c.id = $1", values: [courseId] }, coursesTakenBy(actor, "c"));
+  const taken = await db.query(`select 1 from courses c where ${where.text}`, where.values);
+  return taken.length > 0 ? studentHomePath(courseId) : "/";
 }
 
 export type RosterEntry = {

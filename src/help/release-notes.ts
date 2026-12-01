@@ -12,6 +12,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
     date: "2026-12-01",
     changes: [
       "A Study Chat reply can no longer leave a student looking at the typing dots forever. If the AI doesn't answer in time, DALAA tries once more on its own; if it still doesn't, the student sees \"Send again\", and the failed try doesn't count against their messages.",
+      "Inside Canvas, a student's assignment page no longer shows DALAA's own \"Your assignments\" and \"Back to Canvas\" links; Canvas's menus do the navigating, and \"Back to Canvas\" no longer opens Canvas inside itself. The \"Study Chat\" entry in the course menu is now for teachers only; students open activities from their assignments. And pressing Back after switching to Student View now lands on the student's view instead of \"page not found\".",
       "A practice run with an AI student no longer waits on an AI that stops answering: it gives up after a set time and one more try. When it stops early, it keeps the conversation so far on screen and says which side didn't answer (the AI playing the student, or your chat's character) and that it didn't run out of messages. A run that reaches the chat's message limit says so and is graded as usual.",
     ],
   },
