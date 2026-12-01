@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { MockLanguageModelV4 } from "ai/test";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { saveGuide } from "@/content/guide";
 import { saveContent } from "@/content/store";
 import { testDb } from "@/test/db";
@@ -17,12 +17,32 @@ import {
   trialEnding,
   TRIAL_BUSY,
   TRIAL_CHAT_MS,
-  TRIAL_FAILED,
   TRIAL_MAX_TURNS,
   TRIAL_STOPPED,
+  trialFailure,
   type TrialModels,
   type TrialStep,
 } from "./trial";
+
+// The real reply limit is 90 s; these tests shrink it.
+vi.mock("./progress", async (original) => ({
+  ...(await original<typeof import("./progress")>()),
+  REPLY_LIMITS: { firstTextMs: 50, totalMs: 1000, retries: 1 },
+}));
+
+/** A model that answers `ok` calls, then never answers again (`listens`: gives up when told to stop, as a real provider's fetch does). */
+function stallsAfter(ok: number, listens = true) {
+  let calls = 0;
+  return new MockLanguageModelV4({
+    modelId: "test/stall",
+    doGenerate: async (options) => {
+      if (calls++ < ok) return answering("Why do you say that?").doGenerate(options);
+      return new Promise<never>((_, reject) => {
+        if (listens) options.abortSignal?.addEventListener("abort", () => reject(options.abortSignal?.reason));
+      });
+    },
+  });
+}
 
 const GUIDE = "ANSWER KEY: the winter cash squeeze sinks a second store.";
 const READING = "Harbor Bikes sells bikes in a beach town.";
@@ -232,7 +252,11 @@ describe("trying a Study Chat with a sample student", () => {
       },
     });
     const id = await activity(draft());
-    expect(await runTrial(db, { ...models(), reply: failing }, prof, id, "strong")).toEqual({ ok: false, reason: TRIAL_FAILED });
+    expect(await runTrial(db, { ...models(), reply: failing }, prof, id, "strong")).toEqual({
+      ok: false,
+      reason: trialFailure("chat", draft().persona.name, 0),
+      turns: [],
+    });
     expect(await db.query("select 1 from sample_trials")).toEqual([]);
     expect(await db.query("select 1 from chat_turns")).toEqual([]);
   });
@@ -256,7 +280,33 @@ describe("trying a Study Chat with a sample student", () => {
     expect(await runTrial(db, { ...models(), reply: flaky }, prof, id, "strong")).toMatchObject({ ok: true });
 
     // Empty every time: it stops with the plain message.
-    expect(await runTrial(db, { ...models(), student: answering("") }, prof, id, "struggling")).toEqual({ ok: false, reason: TRIAL_FAILED });
+    expect(await runTrial(db, { ...models(), student: answering("") }, prof, id, "struggling")).toMatchObject({
+      ok: false,
+      reason: trialFailure("student", draft().persona.name, 0),
+    });
+  });
+
+  it("gives up on a model that never answers within the time limit, keeps the conversation so far and says which side (feedback e41bdab1)", async () => {
+    const id = await activity(draft({ completion: completion({ maxTurns: null }) }));
+    for (const listens of [true, false]) {
+      const started = Date.now();
+      const outcome = await runTrial(db, { ...models(), reply: stallsAfter(2, listens) }, prof, id, "strong");
+      expect(Date.now() - started).toBeLessThan(5_000);
+      expect(outcome).toEqual({ ok: false, reason: trialFailure("chat", draft().persona.name, 2), turns: expect.any(Array) });
+      expect(!outcome.ok && outcome.turns).toHaveLength(2);
+    }
+    // The sample student's side stalling is named as theirs.
+    const outcome = await runTrial(db, { ...models(), student: stallsAfter(1) }, prof, id, "strong");
+    expect(outcome).toMatchObject({ ok: false, reason: trialFailure("student", draft().persona.name, 1) });
+    expect(await db.query("select 1 from sample_trials")).toEqual([]);
+  });
+
+  it("ends at the message limit with the limit's reason, not a failure, and grades it", async () => {
+    const id = await activity(draft({ completion: completion({ maxTurns: 2 }) }));
+    // The chat's AI would stall on a third reply; the limit comes first.
+    const outcome = await runTrial(db, { ...models(), reply: stallsAfter(2) }, prof, id, "strong");
+    expect(outcome).toMatchObject({ ok: true, trial: { endedBy: "turns", grade: { feedback: "A fair start." } } });
+    expect(outcome.ok && trialEnding(outcome.trial)).toBe("Ended after 2 messages from the sample student: it reached the chat's message limit.");
   });
 
   it("is for the course's teachers only", async () => {
@@ -271,6 +321,16 @@ describe("readGoodbye", () => {
     expect(readGoodbye("Why is cash tight?")).toEqual({ message: "Why is cash tight?", goodbye: false });
     expect(readGoodbye(`Thanks, bye! ${GOODBYE}`)).toEqual({ message: "Thanks, bye!", goodbye: true });
     expect(readGoodbye(` ${GOODBYE}\n`)).toEqual({ message: "Thanks, goodbye!", goodbye: true });
+  });
+});
+
+describe("trialFailure", () => {
+  it("names the side that didn't answer and says it isn't the message limit", () => {
+    expect(trialFailure("chat", "Dan Evans", 7)).toBe(
+      "The practice run stopped after 7 messages: the chat's AI (Dan Evans) didn't answer, even after a second try. " +
+        "It didn't run out of messages. The conversation so far is below; try again in a minute.",
+    );
+    expect(trialFailure("student", "Dan", 0)).toMatch(/^The practice run stopped before the first message: the AI playing the student didn't answer/);
   });
 });
 

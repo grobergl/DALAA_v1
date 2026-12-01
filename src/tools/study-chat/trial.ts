@@ -30,6 +30,7 @@ import type { GradedResult } from "@/results/store";
 import { questionAnswered, reachedMinimum } from "./chat";
 import { STUDY_CHAT } from "./create";
 import { gradeTurns } from "./grade";
+import { REPLY_LIMITS } from "./progress";
 import { fence, type Material } from "./material";
 import { chatMessages, chatSystemPrompt, type Exchange } from "./prompt";
 import { StudyChatSettings } from "./schema";
@@ -76,11 +77,36 @@ export type Trial = {
   grade: GradedResult | null;
 };
 
-export type TrialOutcome = { ok: true; trial: Trial } | { ok: false; reason: string };
+/** A run that failed midway keeps the conversation so far (`turns`), so the teacher still sees it. */
+export type TrialOutcome = { ok: true; trial: Trial } | { ok: false; reason: string; turns?: Exchange[] };
 
 export const TRIAL_BUSY = "A sample student is already running. Wait for it to finish.";
 export const TRIAL_FAILED = "The sample student couldn't finish: the AI didn't answer. Try again in a minute.";
 export const TRIAL_STOPPED = "The practice run stopped.";
+
+/** Which side of the practice run didn't answer: the AI playing the student, or the chat's own AI. */
+export type TrialSide = "student" | "chat";
+
+/**
+ * Why a run that stopped midway stopped, naming the side that didn't answer
+ * and that it isn't the message limit (feedback e41bdab1: Lucy asked whether
+ * it had run out of messages). Exported for tests.
+ */
+export function trialFailure(side: TrialSide, persona: string, turns: number): string {
+  const after = turns === 0 ? "before the first message" : `after ${turns} ${turns === 1 ? "message" : "messages"}`;
+  const who = side === "student" ? "the AI playing the student" : `the chat's AI (${persona})`;
+  return (
+    `The practice run stopped ${after}: ${who} didn't answer, even after a second try. ` +
+    "It didn't run out of messages. The conversation so far is below; try again in a minute."
+  );
+}
+
+/** A line one side couldn't say, even after its retry. */
+class NoAnswer extends Error {
+  constructor(readonly side: TrialSide, cause: unknown) {
+    super(cause instanceof Error ? cause.message : "no answer");
+  }
+}
 
 /** What the run reports as it goes: its start, the work brought, each exchange, then grading. */
 export type TrialStep =
@@ -136,23 +162,44 @@ function studentMessages(opening: string, turns: readonly Exchange[]): ModelMess
   ];
 }
 
+/** `call`, or the signal's reason once it fires: a provider that ignores the signal can't hold the run. */
+function untilAborted<T>(call: Promise<T>, signal: AbortSignal): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const stop = () => reject(signal.reason);
+    signal.addEventListener("abort", stop, { once: true });
+    call.then(resolve, reject).finally(() => signal.removeEventListener("abort", stop));
+  });
+}
+
 /**
- * One line of the practice run. A failed or empty reply is asked for once more
- * before the run gives up: a struggling student's run is the longest, so one
- * bad call among its ~25 used to end it (feedback 1e337d7f).
+ * One line of the practice run, by `side`. A failed or empty reply is asked
+ * for once more before the run gives up: a struggling student's run is the
+ * longest, so one bad call among its ~25 used to end it (feedback 1e337d7f).
+ * Both tries share the chat's reply time limit (`REPLY_LIMITS.totalMs`; the
+ * line comes whole, so there's no separate limit for its first words), so a
+ * stalled call can't hold the run (feedback e41bdab1). Leaving the page
+ * (`signal`) stops it at once, without a retry.
  */
-async function say(db: Db, model: LanguageModel, ctx: AiCallContext, prompt: Parameters<typeof generateReply>[3]) {
+async function say(
+  db: Db,
+  model: LanguageModel,
+  ctx: AiCallContext,
+  side: TrialSide,
+  signal: AbortSignal | undefined,
+  prompt: Parameters<typeof generateReply>[3],
+) {
+  const abortSignal = AbortSignal.any([AbortSignal.timeout(REPLY_LIMITS.totalMs), ...(signal ? [signal] : [])]);
   let failure: unknown;
-  for (let tries = 0; tries < 2; tries++) {
+  for (let tries = 0; tries <= REPLY_LIMITS.retries && !abortSignal.aborted; tries++) {
     try {
-      const text = (await generateReply(db, model, ctx, prompt)).trim();
+      const text = (await untilAborted(generateReply(db, model, ctx, { ...prompt, abortSignal }), abortSignal)).trim();
       if (text !== "") return text;
       failure = new Error("The model sent an empty reply");
     } catch (error) {
       failure = error;
     }
   }
-  throw failure;
+  throw new NoAnswer(side, failure ?? abortSignal.reason);
 }
 
 /** Claims the teacher's one trial slot; false while another trial runs. */
@@ -184,6 +231,8 @@ export async function runTrial(
   if (!(await claimTrial(db, actor.userId))) return { ok: false, reason: TRIAL_BUSY };
 
   const started = now();
+  // Kept outside the try, so a run that fails midway still returns them.
+  const turns: Exchange[] = [];
   const { opening } = settings.scenarios[0];
   onStep({ type: "start", opening });
   try {
@@ -193,7 +242,7 @@ export async function runTrial(
     const work: StudentWork | null = settings.studentWork
       ? {
           name: "Sample student's work",
-          body: await say(db, models.student, ctx, {
+          body: await say(db, models.student, ctx, "student", signal, {
             system: studentPrompt(settings, level, readings, null),
             prompt: "Before the chat, write the work you'd bring to it (a short draft, a few paragraphs), at your level. Write only the work.",
           }),
@@ -202,7 +251,6 @@ export async function runTrial(
     if (work) onStep({ type: "work", work });
 
     const { maxTurns, question } = settings.completion;
-    const turns: Exchange[] = [];
     let endedBy: Trial["endedBy"] = "cap";
     while (turns.length < TRIAL_MAX_TURNS) {
       if (signal?.aborted) return { ok: false, reason: TRIAL_STOPPED };
@@ -211,7 +259,7 @@ export async function runTrial(
         break;
       }
       const line = readGoodbye(
-        await say(db, models.student, ctx, {
+        await say(db, models.student, ctx, "student", signal, {
           system: studentPrompt(settings, level, readings, work),
           messages: studentMessages(opening, turns),
         }),
@@ -219,7 +267,7 @@ export async function runTrial(
       // A goodbye before the chat's minimum is just a message, as a real student's Finish is refused then.
       const goodbye = line.goodbye && reachedMinimum(settings, turns.length + 1);
       const { message } = line;
-      const reply = await say(db, models.reply, ctx, {
+      const reply = await say(db, models.reply, ctx, "chat", signal, {
         system: chatSystemPrompt(settings, readings, guides, work),
         messages: chatMessages(turns, message),
       });
@@ -245,8 +293,11 @@ export async function runTrial(
     const grade = await gradeTurns(db, models.grader, ctx, settings, turns, guides, work, null);
     return { ok: true, trial: { opening, work, turns, endedBy, grade } };
   } catch (error) {
+    if (signal?.aborted) return { ok: false, reason: TRIAL_STOPPED };
     console.error("trial failed:", error instanceof Error ? error.message : error);
-    return { ok: false, reason: TRIAL_FAILED };
+    // Only a finished chat is graded: a run that stopped midway shows what it had, with no grade.
+    const reason = error instanceof NoAnswer ? trialFailure(error.side, settings.persona.name, turns.length) : TRIAL_FAILED;
+    return { ok: false, reason, turns };
   } finally {
     await db.query("delete from sample_trials where user_id = $1", [actor.userId]);
   }

@@ -83,7 +83,8 @@ export function TrialPanel({
         else if (event.type === "turn") update((r) => ({ ...r, turns: [...r.turns, event.turn] }));
         else if (event.type === "grading") update((r) => ({ ...r, grading: true }));
         else if (event.type === "done") update((r) => ({ ...r, trial: event.trial, grading: false }));
-        else update((r) => ({ ...r, error: event.reason, grading: false }));
+        // A run that stopped midway sends the conversation it had; it stays on screen under the reason.
+        else update((r) => ({ ...r, turns: event.turns ?? r.turns, error: event.reason, grading: false }));
       }
     } catch {
       if (!controller.signal.aborted) update((r) => ({ ...r, error: "The practice run didn't start. Try again." }));
