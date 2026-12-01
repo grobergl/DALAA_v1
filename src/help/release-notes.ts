@@ -9,6 +9,12 @@ export type ReleaseNote = { date: string; changes: string[] };
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    date: "2026-12-01",
+    changes: [
+      "A Study Chat reply can no longer leave a student looking at the typing dots forever. If the AI doesn't answer in time, DALAA tries once more on its own; if it still doesn't, the student sees \"Send again\", and the failed try doesn't count against their messages.",
+    ],
+  },
+  {
     date: "2026-11-30",
     changes: [
       "DALAA now works only through Canvas. Add a course by opening DALAA from it in Canvas (Study Chat in the course menu); students open activities from their Canvas assignments. Setting up a course by hand, practice Canvas, pasting a Canvas token and signing in with a password are gone. To pick Canvas pages and files as materials, or to use Assign, click Connect with Canvas once.",

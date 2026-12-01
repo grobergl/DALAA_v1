@@ -39,6 +39,20 @@ const bodyOf = (text: string) =>
   });
 
 describe("turnResponse + readTurnEvents", () => {
+  it("stops waiting when nothing arrives in time, and offers to send again", async () => {
+    const stalled = new ReadableStream<Uint8Array>({
+      start(c) {
+        c.enqueue(new TextEncoder().encode(`${JSON.stringify({ type: "text", text: "Hel" })}\n`));
+      },
+    });
+    const all: TurnEvent[] = [];
+    for await (const event of readTurnEvents(stalled, 30)) all.push(event);
+    expect(all).toEqual([
+      { type: "text", text: "Hel" },
+      { type: "failed", reason: REPLY_FAILED },
+    ]);
+  });
+
   it("streams the reply as it's written, then the saved reply", async () => {
     const { response, settled } = turnResponse(streamed(["Hel", "lo"], { ok: true, reply: "Hello", attempt: attempt(), progress: null }));
     expect(response.headers.get("content-type")).toContain("application/x-ndjson");
