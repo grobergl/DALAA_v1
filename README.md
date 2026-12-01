@@ -42,15 +42,18 @@ service.
 | `src/app/` | Pages and API routes. `(teacher)/courses/[courseId]/` is the teacher's course (Activities · Materials · Results · Setup · Help); `activities/[activityId]` is the student's activity; `api/lti/*` is what Canvas calls |
 | `src/lti/` | LTI 1.3: login, launch validation, roster (NRPS), deep linking, grades (AGS), DALAA's signing key |
 | `src/canvas/` | The one HTTP client for Canvas, OAuth, the encrypted token vault |
-| `src/tools/` | The activity tools. `study-chat/` is the first: its wizard, chat, grader, prompts. The shared code never branches on a tool's name; a tool registers its screens in `src/tools/screens.ts` |
+| `src/test/` | Test fixtures, including a fake Canvas the tests run the real client against |
+| `src/tools/` | The activity tools. `study-chat/` is the first (its own map: `src/tools/study-chat/README.md`). The shared code never branches on a tool's name; a tool registers its screens in `src/tools/screens.ts` |
 | `src/results/` | The results shape every tool writes, grading, disputes, Insights, the grade-push plan |
 | `src/activities/`, `src/content/`, `src/courses/` | Activities, materials, courses and class lists |
 | `src/auth/`, `src/db/` | Sessions and who may sign in; the one database pool and the one scope builder every ownership check goes through |
 | `src/ai/` | Which model does what, and a ledger row for every AI call |
 | `db/migrations/` | Plain SQL, applied in order by `npm run migrate`. Additive; never edited once applied |
 
-Rules the code follows, and why: `CLAUDE.md`. Every product decision, dated,
-with who made it: `docs/DECISIONS.md`.
+How the pieces fit (the main flows, the tables, and a glossary of what the
+screen says vs. what the code says): `docs/ARCHITECTURE.md`. Rules the code
+follows, and why: `CLAUDE.md`. Every product decision, dated, with who made
+it: `docs/DECISIONS.md` (indexed at the top). Scripts: `scripts/README.md`.
 
 ## Run it locally
 
@@ -107,6 +110,7 @@ procedure is in `CLAUDE.md` → *How we ship*.
 
 ## Docs
 
+- `docs/ARCHITECTURE.md`: where things are, the main flows, the tables, the glossary.
 - `docs/PRD.md`: what we're building, for whom, the teacher and student flows.
 - `docs/DECISIONS.md`: every decision, dated, and what's still open.
 - `docs/ROADMAP.md`: now, next (BYU), later.
@@ -136,7 +140,7 @@ the app:
   `ralph/archive/`.
 - `scripts/feedback.mts`: reads the in-app feedback reports that teachers
   send, so the agent can fix them. It can change only a report's status and
-  priority.
+  priority (`scripts/README.md`).
 
 None of these run in production. Every change still goes through the same
 pull requests, tests and CI as anything else.

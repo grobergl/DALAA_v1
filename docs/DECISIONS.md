@@ -2,6 +2,54 @@
 
 *Append new decisions; don't rewrite old ones — supersede them with a new entry.*
 
+**Start here:** D-047 (DALAA is an LTI tool inside Canvas only) frames
+everything after it. Superseded entries stay below for their reasoning.
+Still-open questions are in *Open*, after the list.
+
+| # | Decision | Status |
+|---|---|---|
+| D-001 | DALAA is a suite (Office), not an everything-app (Symphony) | current |
+| D-002 | Shared infrastructure lives in one chassis | current |
+| D-003 | Every activity is JSON; each tool has its own schema — results share one shape | current |
+| D-004 | Canvas via REST API with each teacher's own token, not LTI 1.3 | superseded (D-047) |
+| D-005 | Teacher setup simplicity and navigability are the top product priorities | current |
+| D-006 | Don't charge for setup | current |
+| D-007 | Stack: TypeScript + Next.js + Supabase Postgres + Vercel — built portable | current |
+| D-015 | Production hosting is decided with BYU IT before the pilot | updated (D-047) |
+| D-016 | Phase 1 is the foundation, without the Canvas API | updated (D-047) |
+| D-017 | Manual course setup stays as a fallback; manual rosters key on NetID | superseded (D-047) |
+| D-018 | Multiple instructors: memberships, one scope builder, staff allowlist | current |
+| D-019 | Build the Canvas flow against a practice Canvas first | superseded (D-047) |
+| D-009 | Converting activities between tools is a should-have, not v1 (it is v2) | current |
+| D-010 | Invite outside tool builders (Adam Jensen) once the contract exists | current |
+| D-020 | LTI 1.3 now, for gitgrade; REST stays for BYU | current |
+| D-021 | Study Chat is the first tool, with modes | current |
+| D-022 | Supabase Auth as one identity provider into `admit()` | superseded (D-047) |
+| D-023 | Shared test teacher login — test-only, remove before the pilot | superseded (D-047) |
+| D-024 | Students may sign up themselves; accounts link by email | superseded (D-047) |
+| D-025 | Login IDs may be emails on non-BYU Canvas | current |
+| D-026 | AI through Vercel AI Gateway, models chosen by env | current |
+| D-027 | A Study Chat attempt starts with the first message | current |
+| D-028 | Free-tier AI Gateway models for testing | current |
+| D-029 | Sign in without Canvas: set a password; a shared test student | superseded (D-047) |
+| D-030 | A bug loop works through feedback reports; it merges only small fixes | current |
+| D-031 | An attempt keeps the settings it started under | current |
+| D-032 | DALAA looks like Canvas; inside Canvas it draws no navigation of its own | current |
+| D-034 | Creating an activity is a 7-step wizard; activities take several materials; Assign makes the Canvas assignment | current |
+| D-035 | The Results tab is Insights · Grades · Disputes, and a teacher can read every conversation | current |
+| D-036 | Students see their goal and what they're graded on; a Study Chat is three steps | current |
+| D-037 | The teacher writes; DALAA drafts when asked | current |
+| D-038 | Students can speak their messages (dictation) | current |
+| D-039 | Students see a PDF reading as its pages | current |
+| D-040 | The student chat looks like a chat app | current |
+| D-041 | Teachers can delete materials and activities, after a confirm | current |
+| D-042 | "Your feedback" on the Help tab, and colored markup | current |
+| D-043 | Teachers open, read and edit their materials | current |
+| D-044 | Results: one assignment at a time, the latest submissions first | current |
+| D-045 | Changing a grade: a reason the student sees, and grading straight through | current |
+| D-046 | One Gradebook: every grade, its Canvas state, and disputes, on one page | current |
+| D-047 | DALAA is an LTI 1.3 tool inside Canvas, and nothing else | current |
+
 ---
 
 ## Made
@@ -77,6 +125,7 @@ roster pasted or uploaded as CSV). Grade CSV export and a copyable activity
 link cover Canvas until the API work (#17–#22).
 
 ### D-017 · Manual course setup stays as a fallback; manual rosters key on NetID
+*Superseded by D-047 (2026-11-30): courses come only from a Canvas launch; there is no manual setup.*
 *2026-10-03, Nathan.* After Canvas import ships it is the primary path; "set it
 up yourself" stays as a small secondary option (demos, teachers without token
 approval). A manual roster **must** key students on NetID so connecting Canvas
@@ -713,7 +762,7 @@ per-assignment grades page and the separate Disputes view.*
 
 ### D-047 · DALAA is an LTI 1.3 tool inside Canvas, and nothing else
 *2026-11-30, Nathan.* Supersedes D-004 (REST with each teacher's token for
-BYU), D-019 (practice Canvas), D-022, D-023, D-024 and D-029 (sign-in outside
+BYU), D-017 (manual course setup), D-019 (practice Canvas), D-022, D-023, D-024 and D-029 (sign-in outside
 Canvas), and the Okta part of D-016. Updates D-015 and D-020.
 - **We're going all in on LTI 1.3 and getting it approved at BYU.** DALAA
   no longer needs to work as a standalone website. Teachers and students

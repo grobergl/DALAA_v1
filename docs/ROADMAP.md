@@ -39,19 +39,11 @@ small PRs and overnight batches (`ralph/`).
    review (`SECURITY-AND-DATA.md`), FERPA, who installs the two developer keys.
 2. **Choose the AI provider BYU approves** for student work, with
    no-training and no-retention terms.
-3. **Remove what D-047 retires:**
-   - sign-in outside Canvas (Supabase Auth, self-signup, passwords), keeping
-     a small admin sign-in
-   - the shared test teacher and student
-   - practice Canvas
-   - pasted Canvas tokens and the REST course and roster import
-   - hand-made courses
-   - the landing page
-4. **Retention and deletion:** how long student work is kept after a term,
+3. **Retention and deletion:** how long student work is kept after a term,
    and removing a student's data on request.
-5. **Move to a BYU server** (Node + Postgres, the standalone build): backups,
+4. **Move to a BYU server** (Node + Postgres, the standalone build): backups,
    monitoring, then point the Canvas keys at it.
-6. **Accessibility review** (WCAG 2.2 AA) of the student screens.
+5. **Accessibility review** (WCAG 2.2 AA) of the student screens.
 
 ## Later — after the pilot
 

@@ -96,14 +96,10 @@ reports show up under DALAA **Settings → Feedback reports**.
    changed in Canvas and does not overwrite it.
 
 ## 8. Outside Canvas
-1. Open https://dalaa-v1.vercel.app/sign-in in a private window.
-2. Sign in as the shared test teacher (`TEST_TEACHER_EMAIL` /
-   `TEST_TEACHER_PASSWORD` from Vercel env). Test-only: remove before the pilot.
-3. **Create account** with a `byu.edu` email works; any other domain is
-   refused. A student with no courses sees "Open DALAA once from your Canvas
-   course".
-4. Signing in with an email that already exists (e.g. after an LTI launch)
-   links to that account; it never makes a second one.
+1. Open https://dalaa-v1.vercel.app in a private window: it goes to the
+   sign-in page, which says to open DALAA from Canvas.
+2. **DALAA team sign-in** with a non-admin email and its right password is
+   refused ("This sign-in is for the DALAA team"); an admin's works (D-047).
 
 ## 9. Study Chat depth
 Each of these is a quick check on top of steps 3–6. Use a new Study Chat, or
@@ -138,30 +134,18 @@ edit the one from step 3 (an edit only changes chats students start after it).
      chat itself.
 
 ## Who signs in how
-- **Teachers.** Open DALAA from the Canvas course first (step 1). That makes
-  the account and makes it a teacher of that course. To use the DALAA site
-  without Canvas afterwards: **Settings → Sign in without Canvas**, set a
-  password, then sign in at `/sign-in` with the account's email and that
-  password. A password never makes anyone a teacher; teaching comes from the
-  Canvas launch (D-029).
-- **The shared test student.** The Canvas user `student@dalaa.test`, enrolled
-  as a student in course 42. Its password is `TEST_STUDENT_PASSWORD` in
-  `.env.local` (and Vercel). It's the same DALAA account from Canvas or from
-  `/sign-in`, once a launch or a **Sync with Canvas** has created it; before
-  that, signing in on the site gives a "Test Student" with no courses. It can
-  never be a teacher. Test-only: remove before the pilot.
-- **The shared test teacher.** `TEST_TEACHER_EMAIL` / `TEST_TEACHER_PASSWORD`
-  (step 8). Test-only.
+- **Teachers and students:** only through Canvas (D-047). A teacher's first
+  launch from the course makes the account and a teacher of that course; a
+  student's comes from the class list sync or their first launch.
+- **Testing as a student:** Canvas's **Student View** in course 42, or the
+  Canvas user `student@dalaa.test` enrolled as a Student.
+- **DALAA admins** (the team) can also sign in at `/sign-in` with email and
+  password (Supabase), to reach Settings and the feedback inbox.
 
 ### What Nathan does in gitgrade first
-1. Add `TEST_STUDENT_EMAIL=student@dalaa.test` and a random
-   `TEST_STUDENT_PASSWORD` to `.env.local` and to Vercel production + preview,
-   then redeploy. Until then the test student login is off.
-2. Create the Canvas user `student@dalaa.test` (login ID the same email) and
-   enroll them in course 42 as a **Student**.
-3. Create Dr. Sampson's Canvas user and enroll them in course 42 as a
+1. Create Dr. Sampson's Canvas user and enroll them in course 42 as a
    **Teacher**. Their first DALAA launch from the course makes them a teacher
-   there; they can then set a password from Settings.
+   there.
 
 ## Fixing reports
 After a round of testing, the bug loop (D-030) works through the open
