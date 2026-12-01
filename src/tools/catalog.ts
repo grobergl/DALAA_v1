@@ -5,7 +5,7 @@
  * others are listed so teachers see what's coming, and can't be started.
  */
 
-import { ChatsCircle, ListChecks, Microphone } from "@phosphor-icons/react/dist/ssr";
+import { ChatsCircle, ListChecks, Microphone, ShieldCheck } from "@phosphor-icons/react/dist/ssr";
 import type { ComponentType } from "react";
 
 export type ToolStatus = "live" | "coming-soon";
@@ -70,6 +70,19 @@ export const TOOLS: readonly ToolInfo[] = [
     material: "A reading, lecture notes, or the questions you want asked",
     draft: "the questions, the follow-ups to ask, and a rubric",
     accent: "#c2417a",
+  },
+  {
+    // D-048: Defend left Study Chat to become its own tool. Picking a past Canvas submission needs the teacher's Canvas connection.
+    slug: "defend-your-work",
+    name: "Defend Your Work",
+    status: "coming-soon",
+    icon: ShieldCheck,
+    students:
+      "Students add their own work (upload it, paste it, or pick something they turned in on Canvas), then answer the AI's questions about their process and choices, by chat or out loud.",
+    teacher: "A grade on how well each student understands and can explain their own work.",
+    material: "The assignment and what you want students to be able to explain about their work",
+    draft: "the questions to ask about each student's work, and a rubric",
+    accent: "#4f46e5",
   },
 ];
 

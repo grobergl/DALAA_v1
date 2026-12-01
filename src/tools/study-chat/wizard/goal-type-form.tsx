@@ -6,11 +6,11 @@ import { Button, inputStyles } from "@/components/ui";
 import { editTypeAction, goalForTypeAction, wizardTypeAction, type TypeState } from "../actions";
 import { AssistButton } from "../assist-button";
 import { PickerField } from "../forms";
-import type { ModeSlug } from "../modes";
 import type { TypeSuggestion } from "../suggest";
 import { WIZARD_FORM_ID } from "./steps";
 import { reasonField } from "./type-request";
-import { groupOf, styleLabel, TYPE_GROUPS, type TypeGroup } from "./types";
+import { MODES, type ModeSlug } from "../modes";
+import { groupOf, pickerGroups, styleLabel, type TypeGroup } from "./types";
 
 /**
  * Step 2: how students will work with the AI first, then what they'll be
@@ -51,12 +51,14 @@ export function GoalTypeForm({
 }) {
   const [state, action, pending] = useActionState<TypeState, FormData>(activityId ? editTypeAction : wizardTypeAction, {});
   const first = suggested[0].mode;
-  const keptMode = TYPE_GROUPS.flatMap((g) => g.modes).find((m) => m === state.mode);
+  // A saved activity's own kind shows even when new chats can't be it (Defend, D-048).
+  const groups = pickerGroups(activityId ? first : undefined);
+  const keptMode = groups.flatMap((g) => g.modes).find((m) => m === state.mode);
   const [group, setGroup] = useState(groupOf(keptMode ?? first).key);
   // Each group's style: the suggested one where the AI picked from it, else the usual one.
   const [styles, setStyles] = useState<Record<string, ModeSlug>>(() =>
     Object.fromEntries(
-      TYPE_GROUPS.map((g) => [
+      groups.map((g) => [
         g.key,
         (keptMode && g.modes.includes(keptMode) ? keptMode : suggested.find((s) => g.modes.includes(s.mode))?.mode) ?? g.modes[0],
       ]),
@@ -98,8 +100,8 @@ export function GoalTypeForm({
 
   const reasonOf = (g: TypeGroup) => suggested.find((s) => g.modes.includes(s.mode))?.reason ?? null;
   const lead = groupOf(first);
-  const others = TYPE_GROUPS.filter((g) => g.key !== lead.key);
-  const chosen = TYPE_GROUPS.find((g) => g.key === group)!;
+  const others = groups.filter((g) => g.key !== lead.key);
+  const chosen = groups.find((g) => g.key === group)!;
 
   const card = (g: TypeGroup, leading: boolean) => {
     const checked = g.key === group;
@@ -122,7 +124,11 @@ export function GoalTypeForm({
               )}
               {checked && <span className="text-xs font-bold text-accent-text">✓ Chosen</span>}
             </span>
-            <span className="text-sm">{g.does}</span>
+            {g.modes.map((m) => (
+              <span key={m} className="text-sm">
+                <span className="font-semibold">{styleLabel(m)}:</span> {MODES[m].description}
+              </span>
+            ))}
             <span className="text-sm text-muted">{g.ai}</span>
             {reason && leading && <span className="mt-1 text-sm text-text italic">Why it fits: {reason}</span>}
             {g.modes.length > 1 && checked && (

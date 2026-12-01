@@ -7,7 +7,7 @@ import { keepPicker, PICKER_PARAM, pickerRequest } from "@/lti/picker";
 import type { CreateScreenProps } from "@/tools/screens";
 import { MaterialForm, ModeForm } from "./forms";
 import { canvasGuideHref, GuidePanel } from "./guide-panel";
-import { MODE_SLUGS, MODES } from "./modes";
+import { MODES, OFFERED_MODES } from "./modes";
 import { PreviewNote } from "@/components/preview-note";
 import { GoalStep } from "./wizard/goal-step";
 import { MaterialsStep } from "./wizard/materials-step";
@@ -82,7 +82,7 @@ export async function StudyChatCreate({ actor, course, searchParams }: CreateScr
         guideId={guide?.id ?? null}
         creationKey={randomUUID()}
         addToCanvas={addToCanvas}
-        modes={MODE_SLUGS.map((slug) => ({ slug, label: MODES[slug].label, description: MODES[slug].description }))}
+        modes={OFFERED_MODES.map((slug) => ({ slug, label: MODES[slug].label, description: MODES[slug].description }))}
       />
     </section>
   );

@@ -14,7 +14,7 @@ import { z } from "zod";
 import { generateStructured, type AiCallContext } from "@/ai/call";
 import type { Db } from "@/db/types";
 import { fence, guideBlocks, type Material } from "./material";
-import { MODE_SLUGS, MODES, type ModeSlug } from "./modes";
+import { MODES, OFFERED_MODES, type ModeSlug } from "./modes";
 
 /** What the teacher ticked on step 1: readings students study, and AI-only notes. */
 export type SuggestMaterials = { readings: readonly Material[]; guides: readonly Material[] };
@@ -96,7 +96,7 @@ const tidyGoal = (text: string) => {
 
 /** The prompt for step 2's suggestion: every mode, then each material fenced. Exported for tests. */
 export function suggestPrompt(materials: SuggestMaterials): { system: string; prompt: string } {
-  const modes = MODE_SLUGS.map((slug) => `- ${slug}: ${MODES[slug].label}. ${MODES[slug].description}`).join("\n");
+  const modes = OFFERED_MODES.map((slug) => `- ${slug}: ${MODES[slug].label}. ${MODES[slug].description}`).join("\n");
   return { system: SYSTEM, prompt: [`The modes:\n${modes}`, ...materialBlocks(materials)].join("\n\n") };
 }
 
@@ -106,7 +106,7 @@ const FALLBACK: TypeSuggestion[] = [{ mode: "explain", reason: null, goal: null 
 /**
  * Suggests up to two kinds, best first, each with its goal, with `model`
  * (`graderModel()` in the app); one call, recorded as `suggest.goal`, no
- * retry. Slugs that aren't modes and repeats are dropped; with none left,
+ * retry. Slugs that aren't modes a new chat can be, and repeats, are dropped; with none left,
  * it's Explain without a reason or goal.
  */
 export async function suggestTypes(
@@ -120,7 +120,7 @@ export async function suggestTypes(
     const answer = await generateStructured(db, model, { ...ctx, purpose: "suggest.goal" }, Answer, suggestPrompt(materials));
     const types: TypeSuggestion[] = [];
     for (const { mode, reason, goal } of answer.types) {
-      const slug = MODE_SLUGS.find((m) => m === mode.trim().toLowerCase());
+      const slug = OFFERED_MODES.find((m) => m === mode.trim().toLowerCase());
       if (!slug || types.some((t) => t.mode === slug)) continue;
       types.push({ mode: slug, reason: tidy(reason, MAX_REASON_CHARS), goal: tidyGoal(goal) });
       if (types.length === 2) break;
