@@ -737,5 +737,7 @@ Canvas), and the Okta part of D-016. Updates D-015 and D-020.
 - **AI provider, later:** teachers (or BYU) will be able to use their own AI
   provider key instead of ours. A future build, together with rate limits and
   showing costs in the Setup tab.
-- **The repo is private** (2026-11-30). Dr. Sampson reviews it with the move
-  to BYU in mind; `SECURITY-AND-DATA.md` is written for BYU's review.
+- **The repo stays public** (2026-11-30: made private, then public again the
+  same day; on GitHub's free plan a private repo loses branch protection and
+  gets slower CI). Dr. Sampson reviews it with the move to BYU in mind;
+  `SECURITY-AND-DATA.md` is written for BYU's review.

@@ -69,8 +69,8 @@ jobs:
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
-    # Private repos get 2-CPU runners (public ones get 4), so the suite takes
-    # about twice as long as it did while the repo was public (2026-11-30).
+    # About 5-8 minutes on public-repo runners; 20 leaves room for a slow day
+    # (and for 2-CPU runners, should the repo ever go private).
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
