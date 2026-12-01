@@ -1,5 +1,10 @@
 # BYU Canvas engineer — conversation log
 
+> **Historical (2026-09-30).** This was written when the BYU plan was the Canvas
+> REST API with each teacher's personal token. Since 2026-11-30 DALAA is an LTI
+> 1.3 tool only (`../DECISIONS.md` D-047); what we'd show BYU's review now is
+> `../SECURITY-AND-DATA.md`. The data table below is still a fair summary.
+
 *Opened 2026-09-30 via BYU IT support. Contact: _name / email_ ·
 Team: canvas_team@byu.edu · Ticket: _#_*
 

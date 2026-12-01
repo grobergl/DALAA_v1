@@ -23,8 +23,10 @@ own workflow. They share one chassis — sign-in, Canvas, courses, scheduling,
 grade posting, reporting — and one look and feel. We are not building one app
 that does everything at a mediocre level.
 
-**v1 audience:** a handful of BYU instructors, pilot Winter 2027. Versions are
-v1 → v2 → v3 (`docs/ROADMAP.md`); build v1 scope only unless told otherwise.
+**Audience:** a handful of BYU instructors, pilot Winter 2027. DALAA runs only
+inside Canvas, as an LTI 1.3 tool (D-047); it is not a standalone website.
+Scope: `docs/ROADMAP.md` (done · now · next for BYU · later); build what's
+"now" and "next" unless told otherwise.
 
 ---
 
@@ -95,39 +97,42 @@ human says otherwise.
 
 ---
 
-## Canvas (REST for BYU, LTI 1.3 for gitgrade — see `docs/DECISIONS.md` D-004, D-020)
+## Canvas: LTI 1.3 only (`docs/DECISIONS.md` D-020, D-047)
 
 Detailed design: `docs/CANVAS.md`. Non-negotiables:
 
-- **All Canvas HTTP goes through service modules** — `src/canvas/` (REST) and
-  `src/lti/` (LTI launch, NRPS, AGS, deep linking). No page calls Canvas
-  directly.
+- **All Canvas HTTP goes through service modules** — `src/lti/` (LTI launch,
+  NRPS, AGS, deep linking) and `src/canvas/` (the HTTP client, and the Canvas
+  API through each teacher's OAuth token: pages, files, Assign). No page calls
+  Canvas directly.
+- **Everyone arrives through Canvas** (D-047). Don't build sign-in, course
+  setup or rosters that work without a launch. Pasted tokens, the REST course
+  import, practice Canvas and sign-in outside Canvas are legacy, to be removed:
+  don't extend them.
 - **LTI is written fresh from the spec.** Never copy from `scholarly`. OIDC
   state and nonce live in Postgres (expiring, one use), not cookies; accept an
   `iss` only from the allowed list.
-- **Each teacher uses their own token** (REST path). No lending, no fallback, no shared admin
-  token. Encrypt at rest; the key never lives with the ciphertext; the UI shows
-  only the last 4 characters. Never log headers, tokens, or request bodies.
+- **Each teacher's Canvas API access is their own** (OAuth token). No lending, no
+  fallback, no shared admin token. Encrypt at rest; the key never lives with the
+  ciphertext; the UI shows only the last 4 characters. Never log headers,
+  tokens, or request bodies.
 - **Identity is the login ID** (`users.external_id`): the BYU NetID, or a
   lowercased email on Canvases whose login IDs are emails (D-025) — never the
   SSO provider's opaque `sub`. Roster sync creates students before they ever
   sign in; keying on anything else gives every student a second, empty account.
   A launch, sync or signup whose email matches an existing user links to it
   (D-024).
-- **Supabase Auth only proves identity; `admit()` decides** (D-022). Accounts
-  are admin-created and pre-confirmed; self-signup is school-email domains
-  only, but a signed-in user may set a password for their account's email
-  (D-029). A password never makes anyone staff. The shared test teacher
-  (D-023) and test student (D-029) are test-only.
+- **`admit()` decides who may sign in; the LTI launch says who they are.**
+  Canvas's role decides teacher or student per course. Until the legacy
+  sign-in is removed (D-047): a password never makes anyone staff, and the
+  shared test teacher and student are test-only.
 - **Roster sync adds and flags; it never deletes.**
-- **Grades post on an explicit push, never automatically** — through REST or
-  AGS alike. An unconfirmed push
+- **Grades post on an explicit push, never automatically** (AGS). An unconfirmed push
   is never recorded as sent. A grade edited in Canvas is a category to report,
   never something to overwrite. A points disagreement refuses; it never rescales.
 - **NULL is not zero.** Unscored, in progress, and never attempted are different.
 - Canvas quirks already paid for: throttling can arrive as **403**; follow
   `Link: rel="next"` for pagination and raise rather than truncate;
-  `update_grades` is **POST** not PUT and is asynchronous (poll Progress);
   sending `''` for a date *clears* it; `completed` comes back for `concluded`.
 - **No course is ever live in both Quizzer and DALAA.**
 
@@ -156,15 +161,16 @@ Detailed design: `docs/CANVAS.md`. Non-negotiables:
 - `src/db/` — database access (`client.ts` is the only pool, `url.ts` the only
   place the URL is read, `scope.ts` the one scope builder). `db/migrations/` —
   plain SQL; see its README.
-- `src/auth/` — sign-in rules (`admit.ts`, shared with Okta later), session
-  cookie, the dev stand-in. `src/courses/` — course creation, roster parsing,
+- `src/auth/` — sign-in rules (`admit.ts`), session cookie, the local dev
+  stand-in. `src/courses/` — course creation, roster parsing,
   queries; `upsertStudent` is the one way a student account is made.
-- `src/canvas/` — the only code that talks to Canvas (`client.ts`), the token
-  vault, `connection.ts` (the only place a teacher's client is built), import
-  and sync. `practice/` is the fake Canvas (D-019).
-- `src/tools/catalog.ts` — the activity tools. Descriptions only until the first
-  tool is built (#49); then it becomes the registry.
-- `src/components/` — shared UI (`ui.tsx`, `tabs.tsx`) and the landing page.
+- `src/lti/` — LTI 1.3: login, launch, roster (NRPS), deep linking, grades
+  (AGS), keys. `src/canvas/` — the only HTTP client for Canvas (`client.ts`),
+  OAuth, the token vault, `connection.ts` (the only place a teacher's client is
+  built). `import*.ts`, REST `sync` and `practice/` are legacy (D-047).
+- `src/tools/` — the activity tools (`study-chat/` is the first); a tool
+  registers its screens in `screens.ts`.
+- `src/components/` — shared UI (`ui.tsx`, `tabs.tsx`).
   Design tokens live in `src/app/globals.css`; never hard-code colors.
 - Local setup and deploying: `README.md`.
 - Before committing: `npm run lint && npm run typecheck && npm test`. Check UI
@@ -184,9 +190,10 @@ Detailed design: `docs/CANVAS.md`. Non-negotiables:
   deployments share one database and one `CANVAS_TOKEN_KEY`.
 - **Every new table gets `enable row level security`.** Supabase's REST API can
   read the public schema otherwise.
-- **Practice Canvas stays obviously fake:** practice NetIDs start `practice.`
-  (no real NetID can), practice courses are flagged `is_practice`, and practice
-  Canvas ids are stored per teacher (`practice:<user>:<id>`). Keep all three.
+- **Until practice Canvas is removed (D-047) it stays obviously fake:**
+  practice NetIDs start `practice.`, practice courses are flagged
+  `is_practice`, and practice Canvas ids are stored per teacher. Keep all
+  three.
 - **Visual previews of unbuilt features say so** (`PreviewNote`), and marketing
   copy makes no claim we can't back: no uncited statistics, no BYU approval
   until it's granted. Landing screenshots in `public/landing/` are real

@@ -24,6 +24,7 @@ Forcing Explain into the quiz schema failed. Activity *definitions* differ per
 tool. Assessment *output* has one shape so class analytics work across tools.
 
 ### D-004 · Canvas via REST API with each teacher's own token, not LTI 1.3
+*Superseded by D-047 (2026-11-30): DALAA is an LTI 1.3 tool inside Canvas only.*
 *Proposed in DAALAA `dev/2026-09-22-canvas-api-and-sso-plan.md`; adopted
 2026-09-30 by Nathan.*
 Works at BYU without a Canvas admin installing anything; design already proven
@@ -53,6 +54,7 @@ the app. Guardrails so production can still move to BYU infrastructure:
   (PM2 + Apache, like MakeTheCase on `services.byu.edu`).
 
 ### D-015 · Production hosting is decided with BYU IT before the pilot
+*Updated by D-047 (2026-11-30): Vercel + Supabase now; the target is a BYU server.*
 *2026-10-03, Nathan.* Develop on Vercel + Supabase with fake data only. Before
 any real student data goes in (before Winter 2027), choose: stay on Vercel +
 Supabase with BYU's approval, or move production to a BYU server. Scott's
@@ -66,6 +68,7 @@ created through Vercel's Marketplace. Fake data only; test sign-in behind a
 password. Revisit with BYU IT before real students.
 
 ### D-016 · Phase 1 is the foundation, without the Canvas API
+*Historical. BYU Okta sign-in is no longer planned: inside Canvas, the LTI launch signs everyone in (D-047).*
 *2026-10-03, Nathan.* Phase 1 = project skeleton, teacher setup, the teacher
 home pages and the look and feel (UI shell + design system). No dependency on
 BYU approvals: sign-in uses a **dev stand-in login** behind a sign-in provider
@@ -88,6 +91,7 @@ of NetIDs, never from sign-in alone. Core tables carry `institution_id` now
 (one value, BYU) so v3 multi-institution doesn't need a painful migration.
 
 ### D-019 · Build the Canvas flow against a practice Canvas first
+*Superseded by D-047 (2026-11-30): DALAA is an LTI 1.3 tool inside Canvas only.*
 *2026-10-03, Nathan.* Canvas Free-for-Teacher is gone and Canvas Lite has no
 API tokens, so DALAA serves its own practice Canvas (same API shape, fake data)
 and the real client runs against it. Switching to BYU Canvas changes only the
@@ -126,6 +130,7 @@ tools: Explain, Apply, LikenToMe, Case Chat, Debate, Pitch, Interview, Roleplay,
 Liken2Us, Socratic. Quizzer and Oral Assessment show as "Coming soon".
 
 ### D-022 · Supabase Auth as one identity provider into `admit()`
+*Superseded by D-047 (2026-11-30): DALAA is an LTI 1.3 tool inside Canvas only.*
 *2026-10-29, Nathan.* Amends D-007's "No Supabase Auth".
 Outside Canvas, people sign in with email + password through Supabase Auth.
 Accounts are created server-side with the admin API, already confirmed, so no
@@ -135,11 +140,13 @@ another provider into the same `admit()`. The service-role key never leaves
 the server.
 
 ### D-023 · Shared test teacher login — test-only, remove before the pilot
+*Superseded by D-047 (2026-11-30): DALAA is an LTI 1.3 tool inside Canvas only.*
 *2026-10-29, Nathan.* `TEST_TEACHER_EMAIL` / `TEST_TEACHER_PASSWORD` sign in as
 staff (constant-time compare) so testers can try the teacher side without an
 allowlist entry. Must be removed before any real student uses DALAA.
 
 ### D-024 · Students may sign up themselves; accounts link by email
+*Superseded by D-047 (2026-11-30): DALAA is an LTI 1.3 tool inside Canvas only.*
 *2026-10-29, Nathan.* Amends "sign-in never creates a student"
 (`docs/CANVAS.md`). A student may create their own account (school email only,
 D-022). An LTI launch, roster sync or signup whose email matches an existing
@@ -174,6 +181,7 @@ models (e.g. `gemini-3.8-flash`, `gpt-6.1-sol`) needs paid gateway credit and
 only an env change.
 
 ### D-029 · Sign in without Canvas: set a password; a shared test student
+*Superseded by D-047 (2026-11-30): DALAA is an LTI 1.3 tool inside Canvas only.*
 *2026-10-29, Nathan.* Amends D-022 and D-023.
 1. A signed-in user may set a DALAA password for the email already on their
    account (Settings → "Sign in without Canvas"). Canvas or an earlier sign-in
@@ -216,8 +224,9 @@ only an env change.
 | D-012 | Does Explain move under Case Chat? | Scott | Scott's view in the meeting: yes. |
 | D-013 | Canvas assignment creation opt-in per activity, or on by default? | Nathan | DAALAA plan says opt-in; simplicity argues for default-on with an off switch. For gitgrade, D-034: an explicit Assign creates it. Still open for BYU. |
 | D-014 | Which attempt is authoritative for a grade push (latest accepted?) | Scott | REVISE complicates "latest". |
-| — | BYU IT: personal tokens OK at multi-instructor scale? Records on Vercel? FERPA? Okta registration? | Nathan | In progress with a BYU Canvas engineer — see `conversations/2026-09-30-byu-canvas-engineer.md`. |
-| — | Production hosting: Vercel + Supabase, or a BYU server? (D-015) Who runs `services.byu.edu`, can it run Postgres, can Nathan deploy? | Nathan / Scott | Decide before real student data. |
+| — | BYU approval of DALAA as an LTI 1.3 tool: security and privacy review, who installs the developer keys, FERPA, where records may live. | Nathan / Scott | D-047. What we would show the review: `SECURITY-AND-DATA.md`. Earlier conversation with a BYU Canvas engineer: `conversations/2026-09-30-byu-canvas-engineer.md`. |
+| — | Which BYU server, and who runs it? (D-015, D-047) Can it run Postgres; can Nathan deploy? | Nathan / Scott | Vercel + Supabase until then. |
+| — | Which AI provider is approved for student work at BYU, and on what terms (no training, retention)? | Nathan / Scott | D-047. Today every call goes through Vercel AI Gateway (D-026). |
 | — | Classic or New Quizzes at BYU? | Scott | Two different APIs for quiz import. |
 
 ### D-031 · An attempt keeps the settings it started under
@@ -701,3 +710,32 @@ per-assignment grades page and the separate Disputes view.*
   `student_view`, never clears it, so a class list that leaves out the
   TestUser role can't turn a test user back into a student. Two students
   with the same name show their login IDs.
+
+### D-047 · DALAA is an LTI 1.3 tool inside Canvas, and nothing else
+*2026-11-30, Nathan.* Supersedes D-004 (REST with each teacher's token for
+BYU), D-019 (practice Canvas), D-022, D-023, D-024 and D-029 (sign-in outside
+Canvas), and the Okta part of D-016. Updates D-015 and D-020.
+- **We're going all in on LTI 1.3 and getting it approved at BYU.** DALAA
+  no longer needs to work as a standalone website. Teachers and students
+  arrive through Canvas: teachers from the course menu, students from a
+  Canvas assignment. The launch signs them in, NRPS brings the class list,
+  Deep Linking and Assign add activities to Canvas, and AGS sends grades.
+  Grades already go to Canvas only through AGS.
+- **The Canvas REST API stays, through OAuth only:** a teacher clicks
+  "Connect with Canvas" once, and DALAA uses that token to read course pages
+  and files (materials) and to create the Canvas assignment (Assign, D-034).
+  That needs a second Canvas developer key (an API key) beside the LTI key.
+- **Retired, in the docs now and in the code in a later cleanup PR** (after
+  the BYU install works): pasted personal Canvas tokens, bringing in a course
+  and its roster over REST, hand-made courses and pasted rosters, practice
+  Canvas (`src/canvas/practice/`), sign-in outside Canvas (Supabase Auth,
+  student self-signup, setting a password), the shared test teacher and
+  student, and the marketing landing page. A small admin-only sign-in stays,
+  so admins can reach Settings and the feedback inbox outside Canvas.
+- **Hosting:** Vercel + Supabase now. The target is a BYU server (Node and
+  Postgres, the standalone build, D-007); when is decided with BYU.
+- **AI provider, later:** teachers (or BYU) will be able to use their own AI
+  provider key instead of ours. A future build, together with rate limits and
+  showing costs in the Setup tab.
+- **The repo is private** (2026-11-30). Dr. Sampson reviews it with the move
+  to BYU in mind; `SECURITY-AND-DATA.md` is written for BYU's review.

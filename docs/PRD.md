@@ -4,6 +4,9 @@
 lead), Lucy Levie. Sources: 2026-09-28 team meeting, DAALAA v1 PRD and plans,
 Quizzer, MakeTheCase, Scholarly — see `CONTEXT.md`.*
 
+*Updated 2026-11-30 (D-047): DALAA is an LTI 1.3 tool inside Canvas, and
+nothing else. Sign-in, the class list and grades all come through Canvas.*
+
 ---
 
 ## 1. Problem
@@ -42,7 +45,7 @@ feel and shared plumbing.
 | User | Needs |
 |---|---|
 | **Instructor (primary)** | Get from zero to a graded activity fast, with content they already have. Never learn our data model. |
-| **Student** | Open the activity from Canvas, sign in once with BYU, do it, see feedback. A failure never costs them work. |
+| **Student** | Open the activity from a Canvas assignment (Canvas signs them in), do it, see feedback. A failure never costs them work. |
 | **Tool builder** (Scott, Adam, future students) | A clear contract: what the chassis provides, what a tool must supply. |
 
 ## 4. Goals for v1 (Winter 2027 pilot)
@@ -51,8 +54,9 @@ feel and shared plumbing.
    **< 60 minutes**, validated by stopwatch with a colleague who has never seen it.
 2. **Navigable UI** — two top-level areas (Courses · Settings; D-034);
    first-run path touches only Courses.
-3. **Shared chassis** — BYU sign-in, Canvas (REST API), courses/sections/roster,
-   scheduling, grade push + reconciliation, one results store, one UI shell.
+3. **Shared chassis** — Canvas through LTI 1.3 (launch and sign-in, class
+   list, adding activities as assignments, grade push + reconciliation), one
+   results store, one UI shell.
 4. **Two or three tools on the chassis**, starting with the most proven
    (see §8 for proposed order).
 5. **Class-level insight** for every tool, built on the shared results shape.
@@ -61,8 +65,8 @@ feel and shared plumbing.
 
 *v2 and v3 scope is in `ROADMAP.md`.*
 
-- LTI 1.3 at BYU. (LTI is built now for the gitgrade test build — D-020; BYU
-  stays on the REST path, D-004.)
+- A standalone website: sign-in outside Canvas, pasted Canvas tokens,
+  bringing in courses by hand (D-047).
 - Institutions other than BYU; LMSs other than Canvas.
 - Converting an activity from one tool to another (should-have, later).
 - Automatic grade posting or automatic roster deletion — ever.
@@ -75,22 +79,16 @@ there's an exception.**
 
 ### First time (≈10 min of the 60)
 
-1. **Sign in with BYU.** First sign-in *is* account creation. No username,
-   password, or email confirmation.
-2. **Courses (empty).** One large card: *Bring in a course from Canvas.*
-3. **Connect Canvas** — the riskiest screen; make it hand-held:
-   - A button that opens Canvas's token page in a new tab
-     (`byu.instructure.com/profile/settings`), with a 3-step picture guide
-     ("New Access Token" → name it "DALAA" → copy).
-   - A single paste box. Verify immediately against Canvas; on success show the
-     teacher's Canvas name so they know it worked.
-   - Explain plainly what the token lets DALAA do and that it can be revoked in
-     Canvas at any time.
-   - Only shown once; afterwards it lives quietly under Settings.
-4. **Pick a course** from the list Canvas returns (never type an id). Importing
-   creates the course, its sections, and its roster **in one step**. Show the
-   roster review only if something needs a human (unmatched student, section
-   ambiguity); otherwise just "42 students added."
+0. **Once per school:** a Canvas admin installs DALAA's two developer keys
+   (LTI and API; `CANVAS.md`) and adds the tool to the account or course.
+1. **Open Study Chat from the course menu.** Canvas signs the teacher in and
+   tells DALAA they teach the course; the first launch creates the course in
+   DALAA. No username, password or token.
+2. **Sync the class list** (Setup tab), from Canvas's roster (NRPS). Adds and
+   flags, never deletes.
+3. **Connect with Canvas** once (OAuth), only when they first pick a Canvas
+   page or file as material, or press Assign. Explain plainly what it lets
+   DALAA do and that it can be revoked in Canvas.
 
 ### Each activity
 
@@ -100,34 +98,36 @@ there's an exception.**
    → DALAA generates a **good draft** → teacher edits in place, step by step (the
    Case Writer's coaching style is the model to copy).
 7. **Preview as a student** — same code path students use.
-8. **Schedule:** dates default from the Canvas course; per-section windows only
-   if they ask. Toggle **"Add to Canvas gradebook"** (creates a published
-   Canvas assignment with a link to the activity).
-9. **Students** click the link in Canvas → sign in with BYU → do the activity.
+8. **Put it in Canvas:** **Assign** in DALAA creates the Canvas assignment
+   (due date, points), or the teacher adds it from Canvas (+ Assignment →
+   External Tool → Study Chat). Either way it's an LTI link with a gradebook
+   column.
+9. **Students** open the assignment in Canvas → the activity opens inside
+   Canvas, already signed in.
 10. **Results:** class view (themes, positions, criteria met) + per-student drill-down.
 11. **Post grades** — one button, a summary line (*n ready · m unchanged ·
     k need attention*), confirm only the exceptions.
 
 ### Ongoing
 
-- Roster: re-sync with one click from the course page (adds and flags, never
-  deletes). Consider a quiet check-on-open that only interrupts if something changed.
-- Token expired/revoked: a friendly "Reconnect Canvas" screen, never a generic error.
+- Class list: re-sync with one click on the Setup tab (adds and flags, never
+  deletes).
+- Canvas connection expired or revoked: a friendly "Connect with Canvas again",
+  never a generic error.
 - Next term: re-use activities from the course's **Activities** tab (*From my
   other courses*); a copy brings its materials along (D-034).
 
 ## 6. Student flow
 
-Canvas assignment link → DALAA → **Sign in with BYU** (once per session) →
-activity → feedback. On a Canvas that has DALAA installed as an LTI tool
-(gitgrade today, D-020) the activity opens inside Canvas with no second
-sign-in; outside Canvas, students may create their own account with a school
-email (D-022, D-024). A failed AI
-turn never loses their work; "Save and finish later" always means the same thing.
+Canvas assignment → the activity opens inside Canvas, signed in by the launch
+→ read → chat → their grade, with what each part earned and why, and a way to
+dispute it. A failed AI turn never loses their work; "Save and finish later"
+always means the same thing. Students reach DALAA only through Canvas
+assignments (D-047).
 
 ## 7. Architecture
 
-- **Chassis** (shared): auth (BYU Okta OIDC, NetID identity), Canvas client,
+- **Chassis** (shared): sign-in through the LTI launch (login ID identity), Canvas client,
   courses/sections/roster, scheduling, grade push + reconciliation audit ledger,
   results store, LLM gateway + cost ledger, UI shell and design tokens.
 - **Tools** (separate): each in its own directory with its own activity JSON
@@ -135,11 +135,9 @@ turn never loses their work; "Save and finish later" always means the same thing
   the chassis; the chassis never branches on tool name.
 - **Shared results shape**: per attempt × criterion → status, weight, evidence.
   This is what powers class analytics across tools.
-- **Stack (D-007):** TypeScript, Next.js, Supabase Postgres, Vercel — built
-  portable (Supabase Auth only as one identity provider into `admit()` —
-  D-022; plain SQL migrations, standalone Node build) so
-  production can move to a BYU server. Production hosting is decided with BYU IT
-  before the pilot (D-015).
+- **Stack (D-007):** TypeScript, Next.js, Postgres. Vercel + Supabase today;
+  built portable (plain SQL migrations, standalone Node build, any Postgres) so
+  production can move to a BYU server (D-015, D-047).
 
 Canvas specifics: `CANVAS.md`.
 
@@ -161,7 +159,7 @@ pilot choice (D-008) is still open.*
 
 ## 9. Tool-builder contract (draft — "how the DALAA model works")
 
-The chassis gives you: sign-in, courses and rosters from Canvas, scheduling and
+The chassis gives you: sign-in through Canvas, courses and class lists from Canvas, scheduling and
 deadlines, Canvas assignment creation and grade posting, the UI shell, LLM
 access with cost tracking, and class reporting.
 
@@ -182,6 +180,7 @@ navigation without approval.
 
 ## 11. Open questions
 
-See `DECISIONS.md` → *Open*. Blocking external ones: BYU IT approval of personal
-Canvas tokens at multi-instructor scale; FERPA / where student records may live
-(Vercel?); Okta client registration and redirect URIs; Classic vs New Quizzes.
+See `DECISIONS.md` → *Open*. The blocking external ones: BYU's approval of
+DALAA as an LTI tool (security and privacy review, FERPA, who installs the
+keys; `SECURITY-AND-DATA.md`), which AI provider BYU approves for student
+work, and which BYU server it moves to.
