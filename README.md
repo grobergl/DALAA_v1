@@ -118,6 +118,8 @@ procedure is in `CLAUDE.md` → *How we ship*.
   conversation.
 - `docs/strategy/`: positioning, go-to-market, brand.
 
+Contributing (branches, checks, who merges): `CONTRIBUTING.md`.
+
 ## How this repo is built (the AI-agent files)
 
 Most of this code was written with Claude Code (an AI coding agent), with
