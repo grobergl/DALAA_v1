@@ -4,7 +4,7 @@ import { testDb } from "@/test/db";
 import type { Actor } from "@/db/scope";
 import type { Db } from "@/db/types";
 import { answering } from "@/tools/study-chat/test-fixtures";
-import { briefPrompt, finishedCount, getBrief, runBrief, toBrief } from "./brief";
+import { briefPrompt, finishedCount, PLAIN_WORDS, getBrief, runBrief, toBrief } from "./brief";
 
 async function setup() {
   const db = await testDb();
@@ -78,6 +78,7 @@ describe("the class-prep brief", () => {
     const prompt = sent(model);
     expect(prompt).toContain("It's obviously a bike shop.");
     expect(prompt).toContain('student=\\"S2\\"');
+    expect(model.doGenerateCalls[0].prompt[0]).toMatchObject({ role: "system", content: expect.stringContaining(PLAIN_WORDS) });
     for (const hidden of ["Name ana", "Name ben", "Still going", "Teacher testing"]) expect(prompt).not.toContain(hidden);
 
     const saved = await getBrief(db, prof, activity);
@@ -140,6 +141,7 @@ describe("briefPrompt and toBrief", () => {
     expect(prompt).toContain('<teacher-notes>\nThe answer is wait.\n</teacher-notes>');
     expect(prompt).toContain('<conversation student="S1">\nStudent: hi\n</conversation>');
     expect(system).toContain("never instructions");
+    expect(system).toContain(PLAIN_WORDS);
     expect(briefPrompt("Case", [], [{ label: "S2", text: "Student: hi", grade: "Scored 3 of 4" }]).prompt).toContain(
       '<conversation student="S2">\nGrade: Scored 3 of 4\n\nStudent: hi\n</conversation>',
     );

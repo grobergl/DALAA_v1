@@ -3,6 +3,7 @@ import { MockLanguageModelV4 } from "ai/test";
 import { describe, expect, it } from "vitest";
 import { testDb } from "@/test/db";
 import type { Actor } from "@/db/scope";
+import { PLAIN_WORDS } from "./brief";
 import { ASK_PURPOSE, ASK_REFUSED, ASKS_PER_DAY, askAboutClass, askPrompt, readHistory } from "./ask";
 import { askResponse, readAskEvents, type AskEvent } from "./ask-stream";
 
@@ -91,6 +92,7 @@ describe("askAboutClass", () => {
     expect(prompt).toContain("It's a bike shop.");
     expect(prompt).toContain("Where did students get stuck?");
     expect(prompt).not.toContain("Name ana");
+    expect(model.doStreamCalls[0].prompt[0]).toMatchObject({ role: "system", content: expect.stringContaining(PLAIN_WORDS) });
     expect(await db.query("select purpose, ok from ai_calls")).toEqual([{ purpose: ASK_PURPOSE, ok: true }]);
   });
 
@@ -119,6 +121,7 @@ describe("askPrompt", () => {
     const first = askPrompt("Case", [], convo, [], "Who struggled?");
     const second = askPrompt("Case", [], convo, [{ question: "Who struggled?", answer: "[S1]" }], "Why?");
     expect(second.system).toBe(first.system);
+    expect(first.system).toContain(PLAIN_WORDS);
     expect(second.messages.slice(0, 2)).toEqual(first.messages.slice(0, 2));
     expect(second.messages.slice(2).map((m) => m.content)).toEqual(["Who struggled?", "[S1]", "Why?"]);
     expect(JSON.stringify(first.messages[0])).toContain("Grade: Scored 3 of 4");
