@@ -46,7 +46,7 @@ const OUTCOME: Record<string, string> = {
  * asks. Quotes are anonymous until the teacher shows names; until then no
  * name is in the page at all.
  */
-export default async function AssignmentInsightsPage({ params, searchParams }: PageProps<"/courses/[courseId]/grading/insights/[activityId]">) {
+export default async function AssignmentInsightsPage({ params, searchParams }: PageProps<"/courses/[courseId]/results/insights/[activityId]">) {
   const { courseId, activityId } = await params;
   const { actor, course } = await loadTaughtCourse(courseId);
   const assignment = (await listCourseGrades(db(), actor, course.id)).find((a) => a.activityId === activityId);
@@ -62,7 +62,7 @@ export default async function AssignmentInsightsPage({ params, searchParams }: P
   // After the teaching check above: classInsights returns NULL for an activity the actor doesn't teach.
   const pace = await activityPace(db(), activityId);
 
-  const base = `/courses/${course.id}/grading`;
+  const base = `/courses/${course.id}/results`;
   const here = `${base}/insights/${activityId}`;
   const students = assignment.students.filter((s) => !s.studentView);
   // Who each quote is from, by attempt: only filled once the teacher shows names.

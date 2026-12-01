@@ -16,7 +16,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * Shown only when sending has an exception to decide on (CLAUDE.md: the clean
  * case is one click): what will be sent, what won't and why, then one Send.
  */
-export default async function SendGradesPage({ params, searchParams }: PageProps<"/courses/[courseId]/grading/send/[activityId]">) {
+export default async function SendGradesPage({ params, searchParams }: PageProps<"/courses/[courseId]/results/send/[activityId]">) {
   const { courseId, activityId } = await params;
   const { actor, course } = await loadTaughtCourse(courseId);
   const { key } = await searchParams;

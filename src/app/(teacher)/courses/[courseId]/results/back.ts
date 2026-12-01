@@ -5,7 +5,7 @@
  * itself, so a forged `from` can't send the teacher elsewhere.
  */
 export function backTo(courseId: string, from: unknown, outcome: Record<string, string>, hash: string): string {
-  const results = `/courses/${courseId}/grading`;
+  const results = `/courses/${courseId}/results`;
   const url = new URL(typeof from === "string" ? from : results, "http://dalaa.invalid");
   const same = url.origin === "http://dalaa.invalid" && (url.pathname === results || url.pathname.startsWith(`${results}/`));
   const path = same ? url.pathname : results;

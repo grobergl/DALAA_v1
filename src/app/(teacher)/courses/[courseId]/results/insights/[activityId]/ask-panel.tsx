@@ -20,7 +20,7 @@ export function AskPanel({
   names,
 }: {
   activityId: string;
-  /** `/courses/…/grading/attempts`, to link each student cited. */
+  /** `/courses/…/results/attempts`, to link each student cited. */
   attemptsBase: string;
   /** Attempt to name, only when the teacher shows names; otherwise empty. */
   names: Record<string, string>;

@@ -18,7 +18,7 @@ describe("feedbackBack", () => {
   });
 
   it("falls back to the inbox for anything else", () => {
-    for (const from of [undefined, ["a", "b"], "", "https://evil.example/courses", "//evil.example", `/courses/${course}/grading`, `/courses/${course}/help/../../x`, "/\\evil.example"]) {
+    for (const from of [undefined, ["a", "b"], "", "https://evil.example/courses", "//evil.example", `/courses/${course}/results`, `/courses/${course}/help/../../x`, "/\\evil.example"]) {
       expect(feedbackBack(from)).toEqual({ href: "/settings/feedback", label: "‹ All feedback reports" });
     }
   });
