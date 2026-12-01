@@ -33,3 +33,9 @@ pass, newest at the bottom: `## <UTC time> · T<nn> <title> · done|partial|bloc
 - Docs: bullets under D-020 and D-032, `docs/CANVAS.md` notes the teacher-only menu entry; release note added.
 - **Nathan: re-save DALAA's developer key on gitgrade** (Admin → Developer Keys → edit → Save) so Canvas picks up the teacher-only course menu entry (after T05 deploys).
 - The untracked `.q.mjs` (a local query helper) predates this pass; left alone.
+
+## 2026-12-01 08:17 UTC · T04 The feedback screenshot after a deploy · done
+- The panel already started the picture on open (`prime` on pointerdown), so Lucy's `ChunkLoadError` came from the code being fetched only then, after a deploy had removed it. Now `FeedbackButton` fetches `modern-screenshot` once when the page is idle (`requestIdleCallback`, else 2 s), and opening the panel reuses it; a failed load is forgotten so opening the panel tries again (`once`, `src/feedback/capture.ts`). Cost: every signed-in page fetches that chunk once in the background.
+- If the code still can't load, the panel shows "DALAA was updated since this page opened. Reload the page to include a picture; your report can still be sent without one." under the checkbox instead of a bare "No picture" (`pictureProblem` / `isCodeGone`, tested with Next's `ChunkLoadError` and the browsers' dynamic-import wordings). Other picture failures keep "No picture".
+- Browser (dev server :3001, teacher `natetest`): at 1280 and 390 a normal report shows and saves the picture (checked `screenshot is not null` on the row, then deleted it). Loading the page, waiting, then 404ing the screenshot chunk (as a deploy would) still takes the picture. The message itself wasn't seen in a browser: in Turbopack dev a 404 on that chunk at page load stops hydration altogether (dev-only), so it's covered by the unit test.
+- Report 31dee5c9 stays open (its main idea, markdown suggestions, is out of scope). Release note added.
