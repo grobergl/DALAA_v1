@@ -22,7 +22,7 @@ add a release-notes line when a teacher would notice.
 
 - [x] **T04 The feedback screenshot after a deploy.** Report 31dee5c9 (its side note only; the main idea, markdown suggestions, is out of scope, so the report stays open). With "Include a picture of this page" ticked, the report said "no picture": the console shows `ChunkLoadError` loading the screenshot code (the page was open since before a deploy, and that deploy's file was gone). In `src/components/feedback.tsx`: load the capture code when the Feedback panel opens rather than when Send is pressed, and if it still can't load, tell the teacher plainly ("DALAA was updated since this page opened. Reload the page to include a picture; your report can still be sent without one") instead of silently sending without it. **Done when:** a test for the message on a chunk-load failure (or the pure part of it); browser check that a normal report still includes a picture.
 
-- [ ] **T05 CHECKPOINT A.** Checkpoint procedure (PROMPT.md), then resolve the reports of T01–T03 that are `[x]` (PLAN.md). Not 31dee5c9.
+- [x] **T05 CHECKPOINT A.** Checkpoint procedure (PROMPT.md), then resolve the reports of T01–T03 that are `[x]` (PLAN.md). Not 31dee5c9.
 
 ## B. Clearer activities
 

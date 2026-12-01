@@ -39,3 +39,9 @@ pass, newest at the bottom: `## <UTC time> · T<nn> <title> · done|partial|bloc
 - If the code still can't load, the panel shows "DALAA was updated since this page opened. Reload the page to include a picture; your report can still be sent without one." under the checkbox instead of a bare "No picture" (`pictureProblem` / `isCodeGone`, tested with Next's `ChunkLoadError` and the browsers' dynamic-import wordings). Other picture failures keep "No picture".
 - Browser (dev server :3001, teacher `natetest`): at 1280 and 390 a normal report shows and saves the picture (checked `screenshot is not null` on the row, then deleted it). Loading the page, waiting, then 404ing the screenshot chunk (as a deploy would) still takes the picture. The message itself wasn't seen in a browser: in Turbopack dev a 404 on that chunk at page load stops hydration altogether (dev-only), so it's covered by the unit test.
 - Report 31dee5c9 stays open (its main idea, markdown suggestions, is out of scope). Release note added.
+
+## 2026-12-01 09:05 UTC · T05 CHECKPOINT A · done
+- Lint, typecheck and tests green on Node 22 (723 tests). No migrations since main, so nothing applied to production.
+- PR #210 (https://github.com/nmccaul/DALAA_v1/pull/210) merged on green `ci-ok` as `08ea371`; production deploy READY; `/api/health` reports the database up, `/api/lti/jwks` returns a key, `/` loads (redirects to `/sign-in`, 200).
+- Resolved reports 45f7b6a1, e41bdab1, 715a609b, cb895ef7 with plain notes. 31dee5c9 stays open (main idea out of scope).
+- **Nathan: re-save DALAA's developer key on gitgrade** (Admin → Developer Keys → edit → Save) so Canvas picks up the teacher-only course menu entry, now deployed.
