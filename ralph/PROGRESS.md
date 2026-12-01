@@ -64,3 +64,8 @@ pass, newest at the bottom: `## <UTC time> · T<nn> <title> · done|partial|bloc
 - Activities tab: "What kinds are there?" link beside + Activity (and beside it in the empty state) opens Help at `#kinds`.
 - Tests: `kinds-of-activities.test.ts` (every tool, every group, every offered mode's label and description, no Defend), `studyChatKinds` in `kind.test.ts`. 733 green on Node 22. Release note added.
 - Browser (dev :3001, teacher `ralph.t04`, BUS M 499): Activities tab and Help section at 1280 and 390 look right; the link lands on the Help tab (the section sits near the top, so the jump is small). Report e4a2f33b wasn't re-read via `feedback show`; the task's summary was used. Resolve it at T11.
+
+## 2026-12-01 08:49 UTC · T09 Plain words in Insights · done
+- One rule, `PLAIN_WORDS` in `src/results/brief.ts` (everyday words a student would use, short sentences, no jargon like "mechanism" unless it's from the teacher's material or the assignment, name ideas the way the class did), in the brief's system prompt and imported into Insights' ask prompt (`src/results/ask.ts`), so the two can't drift.
+- Tests: `briefPrompt` and `askPrompt` systems contain it, and the mocked models in `runBrief` / `askAboutClass` receive it as the system message. 733 green on Node 22.
+- Report edb78d21 read in full. Release note added. No UI change, so no browser check; whether real briefs read plainer can only be seen on the next real brief. Resolve edb78d21 at T11.
