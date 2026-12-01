@@ -26,7 +26,7 @@ add a release-notes line when a teacher would notice.
 
 ## B. Clearer activities
 
-- [ ] **T06 An activity's label is just its kind.** Report b5183e5f: the Activities list says "Study Chat · Apply · Apply" (and "Argue · Debate"). Nathan 2026-12-01: show **just the kind** with its icon ("Apply", "Argue", "Explain / teach back"); the style (Debate, Pitch…) shows on the activity itself. Change `describeActivity` / the tool's `kind` (`src/tools/screens.ts`, `src/tools/study-chat/kind.ts`) and whatever lists use it. **Done when:** tests for the label; browser check of the Activities list at both widths.
+- [x] **T06 An activity's label is just its kind.** Report b5183e5f: the Activities list says "Study Chat · Apply · Apply" (and "Argue · Debate"). Nathan 2026-12-01: show **just the kind** with its icon ("Apply", "Argue", "Explain / teach back"); the style (Debate, Pitch…) shows on the activity itself. Change `describeActivity` / the tool's `kind` (`src/tools/screens.ts`, `src/tools/study-chat/kind.ts`) and whatever lists use it. **Done when:** tests for the label; browser check of the Activities list at both widths.
 
 - [ ] **T07 Mode wording: what the student does, plainly; Defend becomes "coming soon".** Nathan 2026-12-01. (1) New names and one-line descriptions for the Study Chat modes (`src/tools/study-chat/modes.ts`), used on the wizard's cards and wherever a mode's name or description is shown, including the student's "How it works" (adapt to "you" there, "Students …" on teacher screens). Use exactly this wording, kind → mode: what the student does:
   - Explain → **Teach it back**: explain the idea to a curious beginner who keeps asking "why?"

@@ -45,3 +45,9 @@ pass, newest at the bottom: `## <UTC time> · T<nn> <title> · done|partial|bloc
 - PR #210 (https://github.com/nmccaul/DALAA_v1/pull/210) merged on green `ci-ok` as `08ea371`; production deploy READY; `/api/health` reports the database up, `/api/lti/jwks` returns a key, `/` loads (redirects to `/sign-in`, 200).
 - Resolved reports 45f7b6a1, e41bdab1, 715a609b, cb895ef7 with plain notes. 31dee5c9 stays open (main idea out of scope).
 - **Nathan: re-save DALAA's developer key on gitgrade** (Admin → Developer Keys → edit → Save) so Canvas picks up the teacher-only course menu entry, now deployed.
+
+## 2026-12-01 08:32 UTC · T06 An activity's label is just its kind · done
+- `studyChatKind` (`src/tools/study-chat/kind.ts`) now labels with the wizard group alone ("Apply", "Argue", "Explain / teach back"); `describeActivity` (`src/tools/screens.ts`) shows that kind with its icon, or the tool's name and icon when there's no kind yet ("Study Chat"). `typeName` (group · style) still shows on the activity's own setup cards.
+- Tests: `kind.test.ts` (apply and case-chat both "Apply", pitch "Argue"), new `describeActivity` cases in `screens.test.ts`. 725 tests green on Node 22.
+- Browser (dev server :3001, teacher `ralph.t04`, BUS M 499): Assigned, Not assigned and From my other courses at 1280 and 390 show "Apply", "Argue", "Question", "Explain / teach back" with icons; kindless drafts show "Study Chat".
+- Release note and a dated bullet under D-034 added. Report b5183e5f read in full (screenshot); resolve it at T11.
