@@ -21,9 +21,10 @@ Here's what happens in a normal use:
 - **Through Canvas only** (LTI 1.3 launch, `src/lti/`). DALAA has no student
   or teacher passwords. Canvas's signed launch says who the person is and
   their role in the course.
-- **Admins** (the DALAA team) have a separate admin-only sign-in for
-  settings and support. The password sign-in and test accounts that exist in
-  the code today are being removed (D-047).
+- **Admins** (the DALAA team) have a separate sign-in for settings and
+  support: email and password, checked by Supabase Auth, and only for
+  accounts on the admin allowlist (`src/auth/password.ts`). There is no
+  sign-up, no student or teacher password, and no shared test account.
 - **Session:** a signed cookie (HMAC-SHA256), `HttpOnly; Secure;
   SameSite=None`, lasting 12 hours (`src/auth/session.ts`). It holds only who
   signed in. Teacher and admin status is read from the database on every
@@ -128,6 +129,4 @@ All of these are tested (`src/lti/*.test.ts`):
   request. Not built yet.
 - **AI provider terms** (above).
 - **Hosting on a BYU server:** backups, monitoring, incident response.
-- **Remove the code that D-047 retires** (sign-in outside Canvas, test
-  accounts, practice Canvas, pasted tokens).
 - **Accessibility review** (WCAG 2.2 AA) of the student screens.

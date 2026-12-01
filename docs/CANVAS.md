@@ -130,14 +130,10 @@ expire. Never logged: assertions, tokens, request or response bodies.
 - Canvas's Student View makes a **new** test user each time it's reset; the
   old one leaves the course, and Canvas refuses its grade.
 
-## Legacy, to be removed (D-047)
+## Removed (D-047)
 
-Still in the code until the cleanup PR, not supported:
-- Pasting a personal Canvas token (`/canvas/connect`; the encrypted vault in
-  `src/canvas/vault.ts` stays for OAuth tokens).
-- Bringing in a course and roster over REST (`src/canvas/import*.ts`,
-  `sync.ts`'s REST side).
-- Practice Canvas (`src/canvas/practice/`, `/practice-canvas`).
-
-The REST design they followed (from Quizzer, 2026-09) is in this file's git
-history.
+Pasted personal tokens, bringing in a course and its roster over REST,
+hand-made courses and practice Canvas were removed on 2026-11-30. The REST
+design they followed (from Quizzer, 2026-09) is in this file's git history.
+Practice Canvas's fake server lives on as a test fixture
+(`src/test/fake-canvas/`).

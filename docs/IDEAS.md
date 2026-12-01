@@ -1,5 +1,7 @@
 # Ideas from feedback (D-030: written down, never built by the bug loop)
 
+*A snapshot from October–November 2026, kept for its reasoning; not a to-do list. What's planned is in `ROADMAP.md`; open feedback is in the app (Help → feedback).*
+
 - **2026-10-29 · `a6cfe3c8`**: Make the teacher's activity page more of an onboarding flow, with clear stopping points and an obvious "tweak" button. *Opinion:* fits product rule 1. Worth folding into the getting-started checklist (#95) rather than reworking the activity page.
 - **2026-10-29 · `782628a4`**: Make the "Read first" material render better for students. *Opinion:* yes. Uploaded .md and PDF text shows as raw text. The inline formatter from PR #114 could cover headings, bold and paragraphs here cheaply.
 - **2026-10-29 · `53f16801`**: When a student finishes, show a clear "you're done" message, or send them back to Canvas automatically. *Opinion:* a clear done state plus a "Back to Canvas" button is safer than closing the tool automatically, since students still need to see their grade.
