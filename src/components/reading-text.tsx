@@ -4,7 +4,8 @@ import { readingBlocks } from "./reading-blocks";
 
 /**
  * A reading as students see it: its Markdown as headings, lists and
- * emphasis (reading-blocks.ts), never as HTML. Server or client.
+ * emphasis (reading-blocks.ts), never as HTML. Server or client. Each block
+ * carries `data-block` (its index) so the material editor can scroll to it.
  */
 export function ReadingText({ text, className = "" }: { text: string; className?: string }) {
   return (
@@ -12,21 +13,21 @@ export function ReadingText({ text, className = "" }: { text: string; className?
       {readingBlocks(text).map((b, i) =>
         b.kind === "heading" ? (
           b.level === 1 ? (
-            <h3 key={i} className="mt-2 font-display text-2xl font-semibold text-balance">
+            <h3 key={i} data-block={i} className="mt-2 font-display text-2xl font-semibold text-balance">
               <Inline text={b.text} />
             </h3>
           ) : b.level === 2 ? (
-            <h4 key={i} className="mt-2 font-display text-xl font-semibold text-balance">
+            <h4 key={i} data-block={i} className="mt-2 font-display text-xl font-semibold text-balance">
               <Inline text={b.text} />
             </h4>
           ) : (
-            <h5 key={i} className="mt-1 font-bold">
+            <h5 key={i} data-block={i} className="mt-1 font-bold">
               <Inline text={b.text} />
             </h5>
           )
         ) : b.kind === "list" ? (
           b.ordered ? (
-            <ol key={i} className="flex list-decimal flex-col gap-1 pl-6">
+            <ol key={i} data-block={i} className="flex list-decimal flex-col gap-1 pl-6">
               {b.items.map((item, j) => (
                 <li key={j}>
                   <Inline text={item} />
@@ -34,7 +35,7 @@ export function ReadingText({ text, className = "" }: { text: string; className?
               ))}
             </ol>
           ) : (
-            <ul key={i} className="flex list-disc flex-col gap-1 pl-6">
+            <ul key={i} data-block={i} className="flex list-disc flex-col gap-1 pl-6">
               {b.items.map((item, j) => (
                 <li key={j}>
                   <Inline text={item} />
@@ -43,13 +44,13 @@ export function ReadingText({ text, className = "" }: { text: string; className?
             </ul>
           )
         ) : b.kind === "quote" ? (
-          <blockquote key={i} className="border-l-4 border-border-strong pl-4 whitespace-pre-line text-muted">
+          <blockquote key={i} data-block={i} className="border-l-4 border-border-strong pl-4 whitespace-pre-line text-muted">
             <Inline text={b.text} />
           </blockquote>
         ) : b.kind === "rule" ? (
-          <hr key={i} className="border-border" />
+          <hr key={i} data-block={i} className="border-border" />
         ) : (
-          <p key={i} className="whitespace-pre-line">
+          <p key={i} data-block={i} className="whitespace-pre-line">
             <Inline text={b.text} />
           </p>
         ),

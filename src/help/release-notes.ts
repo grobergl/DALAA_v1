@@ -11,6 +11,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
     date: "2026-12-01",
     changes: [
+      "Editing a material's text now has \"Show in preview\" above the text box: it scrolls \"How students read it\" to the part your cursor is in and outlines it for a moment, so you can check how that part looks in a long text.",
       "Insights now writes in everyday words and short sentences, both the class summary and its answers to your questions. It keeps terms from your own material and names ideas the way your students did, instead of words like \"mechanism\".",
       "The Help tab now lists every kind of activity, before you create one: each tool (including those coming soon) and, for Study Chat, each kind and style with what students do in it. \"What kinds are there?\" beside + Activity on the Activities tab opens it.",
       "Each kind of Study Chat now says plainly what students do in it, on the \"How will students work with the AI?\" step and on the student's \"How it works\": for example \"Teach it back: explain the idea to a curious beginner who keeps asking 'why?'\" and \"Solve a new problem: use the idea on a situation the reading doesn't cover\". \"Defend their work\" is no longer a kind of Study Chat; it's coming as its own tool, \"Defend Your Work\", listed under + Activity. Defend chats you already have keep working as before.",
