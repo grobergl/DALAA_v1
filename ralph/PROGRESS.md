@@ -39,3 +39,38 @@ pass, newest at the bottom: `## <UTC time> · T<nn> <title> · done|partial|bloc
 - If the code still can't load, the panel shows "DALAA was updated since this page opened. Reload the page to include a picture; your report can still be sent without one." under the checkbox instead of a bare "No picture" (`pictureProblem` / `isCodeGone`, tested with Next's `ChunkLoadError` and the browsers' dynamic-import wordings). Other picture failures keep "No picture".
 - Browser (dev server :3001, teacher `natetest`): at 1280 and 390 a normal report shows and saves the picture (checked `screenshot is not null` on the row, then deleted it). Loading the page, waiting, then 404ing the screenshot chunk (as a deploy would) still takes the picture. The message itself wasn't seen in a browser: in Turbopack dev a 404 on that chunk at page load stops hydration altogether (dev-only), so it's covered by the unit test.
 - Report 31dee5c9 stays open (its main idea, markdown suggestions, is out of scope). Release note added.
+
+## 2026-12-01 09:05 UTC · T05 CHECKPOINT A · done
+- Lint, typecheck and tests green on Node 22 (723 tests). No migrations since main, so nothing applied to production.
+- PR #210 (https://github.com/nmccaul/DALAA_v1/pull/210) merged on green `ci-ok` as `08ea371`; production deploy READY; `/api/health` reports the database up, `/api/lti/jwks` returns a key, `/` loads (redirects to `/sign-in`, 200).
+- Resolved reports 45f7b6a1, e41bdab1, 715a609b, cb895ef7 with plain notes. 31dee5c9 stays open (main idea out of scope).
+- **Nathan: re-save DALAA's developer key on gitgrade** (Admin → Developer Keys → edit → Save) so Canvas picks up the teacher-only course menu entry, now deployed.
+
+## 2026-12-01 08:32 UTC · T06 An activity's label is just its kind · done
+- `studyChatKind` (`src/tools/study-chat/kind.ts`) now labels with the wizard group alone ("Apply", "Argue", "Explain / teach back"); `describeActivity` (`src/tools/screens.ts`) shows that kind with its icon, or the tool's name and icon when there's no kind yet ("Study Chat"). `typeName` (group · style) still shows on the activity's own setup cards.
+- Tests: `kind.test.ts` (apply and case-chat both "Apply", pitch "Argue"), new `describeActivity` cases in `screens.test.ts`. 725 tests green on Node 22.
+- Browser (dev server :3001, teacher `ralph.t04`, BUS M 499): Assigned, Not assigned and From my other courses at 1280 and 390 show "Apply", "Argue", "Question", "Explain / teach back" with icons; kindless drafts show "Study Chat".
+- Release note and a dated bullet under D-034 added. Report b5183e5f read in full (screenshot); resolve it at T11.
+
+## 2026-12-01 08:42 UTC · T07 Mode wording: what the student does, plainly; Defend becomes "coming soon" · done
+- `modes.ts`: new labels (Teach it back, Solve a new problem, Case chat, …) and, per mode, `description` ("Students …", teacher screens and the AI's mode lists) and `you` (the student's "How it works": "Debate: take a side and …"). Slugs and `promptSeed`s unchanged. Step 2's cards now list each mode as "**Name:** Students …" in place of the group's own line (`TypeGroup.does` removed; the AI line stays).
+- Defend: `retired: true` on the mode, `OFFERED_MODES` for new chats (step 2 via `pickerGroups(current)`, the AI's suggestions in `suggest.ts`, the old `ModeForm` and `modeBrief("suggest")`). The Defend group stays in `TYPE_GROUPS` so an existing Defend activity keeps its kind label and shows it on step 2 when edited; drafting, chatting and grading are untouched.
+- `catalog.ts`: "Defend Your Work" coming soon after Oral Assessment, accent `#4f46e5`, ShieldCheck icon. D-048 added to `docs/DECISIONS.md` (with the index row); release note added.
+- Tests: types (picker without Defend, kept for a Defend activity, wording shape), student-view (kind passed, Defend still named), suggest/draft (Defend never offered or kept), catalog entry. 729 green on Node 22.
+- Browser (dev :3001): step 2 of a Debate activity at 1280/390 (no Defend card, new wording); "+ Activity" menu at 1280/390 shows Defend Your Work; the student's "How it works" reads "Debate: take a side and …". Not seen in a browser: step 2 for an existing Defend activity (none locally; unit-tested). Surprise: Turbopack dev served a stale SSR module (`pickerGroups is not a function`, 500) until the file was touched; dev-only.
+
+## 2026-12-01 08:46 UTC · T08 See the kinds of activity before creating one · done
+- Help tab has a "Kinds of activities" section (`#kinds`, `help/kinds-of-activities.tsx`): every tool from `catalog.ts` (Coming soon marked), and for a tool that registers `kinds` in `screens.ts` each kind with its icon, each style as "**Name:** Students …" and the AI's line. Study Chat's come from `studyChatKinds()` (`study-chat/kind.ts`), built from `pickerGroups()` and `MODES`, so no second copy of the wording; Defend isn't listed (D-048), it shows as the coming-soon tool. The chassis never names a tool.
+- Activities tab: "What kinds are there?" link beside + Activity (and beside it in the empty state) opens Help at `#kinds`.
+- Tests: `kinds-of-activities.test.ts` (every tool, every group, every offered mode's label and description, no Defend), `studyChatKinds` in `kind.test.ts`. 733 green on Node 22. Release note added.
+- Browser (dev :3001, teacher `ralph.t04`, BUS M 499): Activities tab and Help section at 1280 and 390 look right; the link lands on the Help tab (the section sits near the top, so the jump is small). Report e4a2f33b wasn't re-read via `feedback show`; the task's summary was used. Resolve it at T11.
+
+## 2026-12-01 08:49 UTC · T09 Plain words in Insights · done
+- One rule, `PLAIN_WORDS` in `src/results/brief.ts` (everyday words a student would use, short sentences, no jargon like "mechanism" unless it's from the teacher's material or the assignment, name ideas the way the class did), in the brief's system prompt and imported into Insights' ask prompt (`src/results/ask.ts`), so the two can't drift.
+- Tests: `briefPrompt` and `askPrompt` systems contain it, and the mocked models in `runBrief` / `askAboutClass` receive it as the system message. 733 green on Node 22.
+- Report edb78d21 read in full. Release note added. No UI change, so no browser check; whether real briefs read plainer can only be seen on the next real brief. Resolve edb78d21 at T11.
+
+## 2026-12-01 08:54 UTC · T10 "Show in preview" in the material editor · done
+- `blockAtLine(text, line)` in `src/components/reading-blocks.ts` maps a 0-based line to its block's index; the parser now records each block's starting line (one parse, no second copy of the rules). A blank line belongs to the block above it (or the first block); list-item and quote continuations stay with their block. Tests in `reading-blocks.test.ts`.
+- `ReadingText` marks each block with `data-block={index}`. The material editor (`material-editor.tsx`) has a small "Show in preview" pill beside the Text label: it takes the cursor's line, scrolls only the preview box to that block (the page doesn't move on a wide screen), outlines it for 1.5 s, and on a phone (preview below the text) also scrolls the page to the preview.
+- Browser (dev :3001, teacher `ralph.t04`, BUS M 499 "case.pdf", 13k chars): 1280 lands the cursor's paragraph at the top of the preview with no page scroll; 390 brings the preview up with the paragraph outlined. Report a7fa855b read in full (no screenshot). Release note added. Resolve a7fa855b at T11.

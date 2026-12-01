@@ -15,7 +15,7 @@ import { NoObjectGeneratedError, type LanguageModel } from "ai";
 import { generateStructured, type AiCallContext } from "@/ai/call";
 import type { Db } from "@/db/types";
 import { fence, guideBlocks, type Material } from "./material";
-import { MODE_SLUGS, MODES, type ModeSlug } from "./modes";
+import { MODES, OFFERED_MODES, type ModeSlug } from "./modes";
 import { StudyChatDraftFields, StudyChatSettings } from "./schema";
 import { MINUTES, type Minutes } from "./wizard/query";
 
@@ -63,7 +63,7 @@ const SYSTEM = DRAFT_RULES.join("\n");
 export function modeBrief(mode: ModeSlug | "suggest", studentWork: boolean): string {
   if (mode === "suggest") {
     // A mode about the student's work only fits when the teacher asked for their work.
-    const options = MODE_SLUGS.filter((slug) => studentWork || !MODES[slug].needsStudentWork).map((slug) => `- ${slug}: ${MODES[slug].label}. ${MODES[slug].description}`).join("\n");
+    const options = OFFERED_MODES.filter((slug) => studentWork || !MODES[slug].needsStudentWork).map((slug) => `- ${slug}: ${MODES[slug].label}. ${MODES[slug].description}`).join("\n");
     return `The teacher wants you to choose the mode that fits this material best. Set "mode" to one of:\n${options}`;
   }
   const m = MODES[mode];

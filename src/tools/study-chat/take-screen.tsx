@@ -153,8 +153,8 @@ function TaskCard({ view, hasContent, hasWork }: { view: ReturnType<typeof stude
           {view.bringsWork && <li>{hasWork ? "You added your work." : "Add your own work to start."}</li>}
           {hasContent && <li>Read the material.</li>}
           <li>
-            Talk it through with <span className="font-medium">{view.persona.name}</span>, {view.persona.role}. Explain in your own
-            words.
+            Talk it through with <span className="font-medium">{view.persona.name}</span>, {view.persona.role}.{" "}
+            <span className="font-medium">{view.kind.name}:</span> {view.kind.you}.
           </li>
           {ends.length > 0 && <li>The chat ends {ends.join(", or ")}.</li>}
           {minTurns !== null && (

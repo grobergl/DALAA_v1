@@ -15,11 +15,11 @@ import type { Db } from "@/db/types";
 import type { Actor } from "@/db/scope";
 import type { TaughtAttempt } from "@/results/attempt";
 import { findTool } from "./catalog";
-import type { ActivityKind } from "./kind";
+import type { ActivityKind, KindGuide } from "./kind";
 import { studyChatConversation } from "./study-chat/conversation";
 import { STUDY_CHAT } from "./study-chat/create";
 import { StudyChatCreate } from "./study-chat/create-screen";
-import { studyChatKind } from "./study-chat/kind";
+import { studyChatKind, studyChatKinds } from "./study-chat/kind";
 import { StudyChatReview } from "./study-chat/review-screen";
 import { StudyChatTake } from "./study-chat/take-screen";
 import { StudyChatTranscript } from "./study-chat/transcript";
@@ -61,6 +61,8 @@ type ToolScreens = {
   conversation?: (db: Db, attemptId: string) => Promise<ConversationText>;
   /** The kind of activity its settings make it, for lists; NULL when it has none yet. */
   kind?: (settings: Record<string, unknown>) => ActivityKind | null;
+  /** Every kind a new activity of this tool can be, for the Help tab's "Kinds of activities". */
+  kinds?: () => readonly KindGuide[];
 };
 
 const SCREENS: Readonly<Record<string, ToolScreens>> = {
@@ -72,6 +74,7 @@ const SCREENS: Readonly<Record<string, ToolScreens>> = {
     transcript: StudyChatTranscript,
     conversation: studyChatConversation,
     kind: studyChatKind,
+    kinds: studyChatKinds,
   },
 };
 
@@ -80,9 +83,9 @@ export function screensFor(tool: string): ToolScreens | undefined {
 }
 
 /**
- * How a list row names an activity: the tool, then its kind when the tool
- * has one ("Study Chat · Argue · Pitch"), with the kind's icon, else the
- * tool's.
+ * How a list row names an activity: its kind when the tool has one ("Argue",
+ * with the kind's icon), else the tool's name and icon (Nathan 2026-12-01,
+ * feedback b5183e5f: just the kind, no repeats).
  */
 export function describeActivity(a: { tool: string; settings: Record<string, unknown> }): {
   label: string;
@@ -90,6 +93,5 @@ export function describeActivity(a: { tool: string; settings: Record<string, unk
 } {
   const tool = findTool(a.tool);
   const kind = screensFor(a.tool)?.kind?.(a.settings) ?? null;
-  const name = tool?.name ?? a.tool;
-  return { label: kind ? `${name} · ${kind.label}` : name, icon: kind?.icon ?? tool?.icon };
+  return { label: kind?.label ?? tool?.name ?? a.tool, icon: kind?.icon ?? tool?.icon };
 }

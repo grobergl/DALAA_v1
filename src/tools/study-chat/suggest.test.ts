@@ -50,10 +50,11 @@ describe("step 2 suggestions", () => {
     expect(await ledger()).toEqual([{ purpose: "suggest.goal", ok: true }]);
   });
 
-  it("drops kinds that don't exist and repeats, and keeps a kind whose reason or goal is unusable without it", async () => {
+  it("drops kinds that don't exist, Defend (D-048: no new Defend chats) and repeats, and keeps a kind whose reason or goal is unusable without it", async () => {
     const model = answering({
       types: [
         { mode: "lecture", reason: "Not a mode.", goal: "Lecture." },
+        { mode: "defend", reason: "Retired.", goal: "Defend it." },
         { mode: "apply", reason: "x".repeat(301), goal: "   " },
         { mode: "apply", reason: "Again.", goal: "Again." },
       ],
@@ -102,8 +103,8 @@ describe("prompts", () => {
       guides: [{ name: "Answer key", body: "Waiting is better: cash is short in winter." }],
     };
     const { prompt } = suggestPrompt(materials);
-    expect(prompt).toContain("- case-chat: Case Chat.");
-    expect(prompt).toContain("- defend: Defend.");
+    expect(prompt).toContain("- case-chat: Case chat. Students question a character from the case");
+    expect(prompt).not.toContain("- defend:");
     expect(prompt).toContain('Material title: Lease terms\n<material role="student-reading">\nThe lease runs five years.');
     expect(prompt).toContain('<material role="ai-only-guide">\nWaiting is better');
     expect(goalPrompt(materials, "pitch").prompt).toContain("The kind of chat: Pitch.");

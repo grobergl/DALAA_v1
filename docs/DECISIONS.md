@@ -49,6 +49,7 @@ Still-open questions are in *Open*, after the list.
 | D-045 | Changing a grade: a reason the student sees, and grading straight through | current |
 | D-046 | One Gradebook: every grade, its Canvas state, and disputes, on one page | current |
 | D-047 | DALAA is an LTI 1.3 tool inside Canvas, and nothing else | current |
+| D-048 | Study Chat modes say what the student does; Defend becomes its own tool | current |
 
 ---
 
@@ -365,6 +366,11 @@ reach production before the code) and those were test attempts anyway.
   then the length. The goal follows the kind: the first call suggests two
   kinds, each with its own goal; picking another asks for a goal for it
   (`suggestGoalFor`). A goal the teacher has typed is never replaced.
+- **Lists name an activity by its kind alone** (*2026-12-01, Nathan*,
+  feedback b5183e5f): the Activities tab shows the kind with its icon
+  ("Apply", "Argue"), not "Study Chat · Apply · Apply"; the style (Debate,
+  Pitch, Case chat) shows on the activity itself. An activity with no kind
+  yet shows its tool's name.
 - **Fewest student messages** (*2026-11-13, Nathan*): optional on Chat
   options. Before it, answering the question doesn't end the chat and Finish
   is held back; the message and time limits still end it. Students see it in
@@ -806,3 +812,23 @@ Canvas), and the Okta part of D-016. Updates D-015 and D-020.
   same day; on GitHub's free plan a private repo loses branch protection and
   gets slower CI). Dr. Sampson reviews it with the move to BYU in mind;
   `SECURITY-AND-DATA.md` is written for BYU's review.
+
+### D-048 · Study Chat modes say what the student does; Defend becomes its own tool
+*2026-12-01, Nathan.*
+- **Each mode's name and one line say what the student does, plainly**, on
+  step 2's cards, the student's "How it works", and anywhere else a mode is
+  named: Teach it back, Solve a new problem, Case chat, Debate, Pitch,
+  Socratic, Interview, Roleplay, Liken to me, Liken to us. Teachers read
+  "Students …", students read "you". The wording lives once, in
+  `src/tools/study-chat/modes.ts`. Stored mode slugs and the prompts that
+  steer the AI don't change.
+- **Defend leaves Study Chat.** New chats can't be Defend (step 2 doesn't
+  offer it and the AI's suggestions skip it); Defend chats that already exist
+  keep drafting, chatting and grading as before.
+- **"Defend Your Work" is a coming-soon tool** beside Oral Assessment:
+  students add their own work (upload or paste it, or pick something they
+  already turned in on Canvas), the AI asks about their process and choices,
+  and they answer by chat or out loud. The teacher gets a grade on how well
+  each student understands and can explain their own work. Picking a past
+  Canvas submission is part of that build; it needs the teacher's Canvas
+  connection (OAuth, D-047) to read submissions.

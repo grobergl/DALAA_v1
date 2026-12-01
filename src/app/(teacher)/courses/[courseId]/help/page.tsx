@@ -10,11 +10,12 @@ import { listEveryonesReports, listMyReports, standing } from "@/feedback/mine";
 import { noteDate, RELEASE_NOTES } from "@/help/release-notes";
 import { FeedbackFilters } from "./feedback-filters";
 import { GiveFeedback } from "./give-feedback";
+import { KindsOfActivities } from "./kinds-of-activities";
 import { YourFeedback } from "./your-feedback";
 
 export const metadata: Metadata = { title: "Help" };
 
-/** The course's Help tab (D-032): the AI wizard (coming), feedback and what became of it, and what's new. */
+/** The course's Help tab (D-032): the AI wizard (coming), the kinds of activities, feedback and what became of it, and what's new. */
 export default async function HelpTabPage({ params, searchParams }: PageProps<"/courses/[courseId]/help">) {
   // Only the course's teachers see its tabs.
   const { actor, course } = await loadTaughtCourse((await params).courseId);
@@ -39,6 +40,12 @@ export default async function HelpTabPage({ params, searchParams }: PageProps<"/
           Coming later: ask the AI how to do something in DALAA (&ldquo;how do I send grades to Canvas?&rdquo;) and get
           an answer for this course.
         </PreviewNote>
+      </section>
+
+      <section id="kinds" className={`${section} scroll-mt-6`}>
+        <h3 className="text-lg font-bold">Kinds of activities</h3>
+        <p>What you can create with + Activity on the Activities tab, and what students do in each.</p>
+        <KindsOfActivities />
       </section>
 
       <section className={section}>

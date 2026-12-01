@@ -14,6 +14,12 @@ describe("tool registry", () => {
     expect(findTool("oral-assessment")?.status).toBe("coming-soon");
   });
 
+  it("lists Defend Your Work as coming soon, beside Oral Assessment (D-048)", () => {
+    const slugs = TOOLS.map((t) => t.slug);
+    expect(findTool("defend-your-work")).toMatchObject({ name: "Defend Your Work", status: "coming-soon" });
+    expect(slugs.indexOf("defend-your-work")).toBe(slugs.indexOf("oral-assessment") + 1);
+  });
+
   it("finds nothing for an unknown slug", () => {
     expect(findTool("case-chat")).toBeUndefined();
   });

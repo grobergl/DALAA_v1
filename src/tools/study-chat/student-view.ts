@@ -10,6 +10,7 @@
  * criterion's description can give the answer away.
  */
 
+import { MODES } from "./modes";
 import type { AnswerWith, StudyChatSettings } from "./schema";
 
 /** The longest message a student may send; the page stops typing there, `sendTurn` refuses past it. */
@@ -19,6 +20,8 @@ export type StudentChatView = {
   title: string;
   /** What the student should be able to do by the end. */
   goal: string;
+  /** The kind of chat and what the student does in it, said to them ("Debate", "take a side and …"). */
+  kind: { name: string; you: string };
   /** What the grade is made of: each criterion's name and points, never what earns them. */
   criteria: { label: string; points: number }[];
   /** The AI's first message, shown before the student writes. */
@@ -58,6 +61,7 @@ export function studentView(settings: StudyChatSettings): StudentChatView {
   return {
     title: scenario.title,
     goal: settings.goal,
+    kind: { name: MODES[settings.mode].label, you: MODES[settings.mode].you },
     criteria: settings.rubric.criteria.map((c) => ({ label: c.label, points: c.points })),
     opening: scenario.opening,
     persona: { name: settings.persona.name, role: settings.persona.title },

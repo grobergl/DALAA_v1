@@ -3,7 +3,7 @@ import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { testDb } from "@/test/db";
 import type { Db } from "@/db/types";
 import { draftPrompt, draftSettings } from "./draft";
-import { MODE_SLUGS, MODES } from "./modes";
+import { MODES, OFFERED_MODES } from "./modes";
 import { StudyChatSettings } from "./schema";
 import { answering, draft, drafted } from "./test-fixtures";
 
@@ -61,11 +61,12 @@ describe("Study Chat drafting", () => {
     expect(result).toMatchObject({ ok: true, settings: { mode: "case-chat" } });
   });
 
-  it("offers every mode when asked to suggest, and keeps the model's choice", async () => {
+  it("offers every mode a new chat can be when asked to suggest (never Defend, D-048), and keeps the model's choice", async () => {
     const model = answering(drafted({ mode: "debate" }));
     const result = await draftSettings(db, model, {}, { ...harbor, studentWork: true, mode: "suggest" });
     expect(result).toMatchObject({ ok: true, settings: { mode: "debate", studentWork: true } });
-    for (const slug of MODE_SLUGS) expect(sent(model)).toContain(`- ${slug}: ${MODES[slug].label}.`);
+    for (const slug of OFFERED_MODES) expect(sent(model)).toContain(`- ${slug}: ${MODES[slug].label}.`);
+    expect(sent(model)).not.toContain("- defend:");
     expect(sent(model)).not.toContain(MODES["case-chat"].promptSeed);
   });
 
