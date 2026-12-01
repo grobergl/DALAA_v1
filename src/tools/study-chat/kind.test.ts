@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { studyChatKind } from "./kind";
-import { MODE_SLUGS } from "./modes";
+import { studyChatKind, studyChatKinds } from "./kind";
+import { MODE_SLUGS, MODES, OFFERED_MODES } from "./modes";
 import { groupOf } from "./wizard/types";
 
 describe("studyChatKind", () => {
@@ -21,5 +21,18 @@ describe("studyChatKind", () => {
     expect(studyChatKind({})).toBeNull();
     expect(studyChatKind({ mode: "quiz" })).toBeNull();
     expect(studyChatKind({ mode: 3 })).toBeNull();
+  });
+});
+
+describe("studyChatKinds", () => {
+  it("lists each kind a new chat can be, with every offered mode once, and never Defend (D-048)", () => {
+    const kinds = studyChatKinds();
+    const styles = kinds.flatMap((k) => k.styles.map((s) => s.label));
+    expect(styles.sort()).toEqual(OFFERED_MODES.map((m) => MODES[m].label).sort());
+    expect(kinds.map((k) => k.label)).not.toContain("Defend their work");
+    expect(kinds.find((k) => k.label === "Argue")?.styles).toEqual([
+      { label: MODES.debate.label, description: MODES.debate.description },
+      { label: MODES.pitch.label, description: MODES.pitch.description },
+    ]);
   });
 });

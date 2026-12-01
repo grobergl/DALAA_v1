@@ -11,3 +11,13 @@ export type ActivityKind = {
   label: string;
   icon: ToolInfo["icon"];
 };
+
+/**
+ * A kind as the Help tab's "Kinds of activities" lists it (feedback
+ * e4a2f33b): the kind, who the AI is in it, and each style it comes in with
+ * what students do. The tool supplies it from its own wording (screens.ts).
+ */
+export type KindGuide = ActivityKind & {
+  ai: string;
+  styles: readonly { label: string; description: string }[];
+};

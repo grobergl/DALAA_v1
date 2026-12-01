@@ -38,11 +38,25 @@ export default async function CourseAssignmentsPage({ params, searchParams }: Pa
     listOtherCourseActivities(db(), actor, course.id),
   ]);
   const create = <ActivityMenu courseId={course.id} />;
+  // Every kind, before creating one (feedback e4a2f33b).
+  const kindsLink = (
+    <Link href={`/courses/${course.id}/help#kinds`} className="text-sm text-accent-text underline underline-offset-2">
+      What kinds are there?
+    </Link>
+  );
 
   if (activities.length === 0 && elsewhere.length === 0) {
     const host = (await headers()).get("host") ?? "";
     return (
-      <EmptyState title="No activities yet" action={create}>
+      <EmptyState
+        title="No activities yet"
+        action={
+          <div className="flex items-center gap-3">
+            {create}
+            {kindsLink}
+          </div>
+        }
+      >
         <p>
           Choose a type, give it your material, and DALAA drafts the activity for you to edit. Students on your class
           list can already sign in at{" "}
@@ -73,7 +87,10 @@ export default async function CourseAssignmentsPage({ params, searchParams }: Pa
     <ListSearch className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <SearchBox placeholder="Search for activity" />
-        {create}
+        <div className="flex items-center gap-3">
+          {kindsLink}
+          {create}
+        </div>
       </div>
       <div>
         <nav aria-label="Show activities" className="inline-flex overflow-x-auto rounded-control border border-border-strong text-sm">

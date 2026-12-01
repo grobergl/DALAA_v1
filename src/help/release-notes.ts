@@ -11,6 +11,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
     date: "2026-12-01",
     changes: [
+      "The Help tab now lists every kind of activity, before you create one: each tool (including those coming soon) and, for Study Chat, each kind and style with what students do in it. \"What kinds are there?\" beside + Activity on the Activities tab opens it.",
       "Each kind of Study Chat now says plainly what students do in it, on the \"How will students work with the AI?\" step and on the student's \"How it works\": for example \"Teach it back: explain the idea to a curious beginner who keeps asking 'why?'\" and \"Solve a new problem: use the idea on a situation the reading doesn't cover\". \"Defend their work\" is no longer a kind of Study Chat; it's coming as its own tool, \"Defend Your Work\", listed under + Activity. Defend chats you already have keep working as before.",
       "The Activities list now names each activity by its kind alone, with its icon (\"Apply\", \"Argue\", \"Explain / teach back\"), instead of repeating words like \"Study Chat · Apply · Apply\". The style you picked (Debate, Pitch, Case chat…) still shows on the activity itself.",
       "A Study Chat reply can no longer leave a student looking at the typing dots forever. If the AI doesn't answer in time, DALAA tries once more on its own; if it still doesn't, the student sees \"Send again\", and the failed try doesn't count against their messages.",
