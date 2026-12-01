@@ -2,9 +2,7 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { requireActor } from "@/auth/current";
 import { loginIdLabel } from "@/auth/login-id";
-import { passwordSettingEmail } from "@/auth/password";
 import { LocalTime } from "@/components/local-time";
-import { SetPassword } from "@/components/set-password";
 import { Button, ButtonLink, PageHeader } from "@/components/ui";
 import { getConnection, type ConnectionSummary } from "@/canvas/connection";
 import { db } from "@/db/client";
@@ -31,10 +29,9 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-export default async function SettingsPage({ searchParams }: PageProps<"/settings">) {
+export default async function SettingsPage() {
   const actor = await requireActor();
-  const [canvas, email] = await Promise.all([getConnection(db(), actor), passwordSettingEmail(db(), actor.userId)]);
-  const { password } = await searchParams;
+  const canvas = await getConnection(db(), actor);
   return (
     <>
       <PageHeader title="Settings" />
@@ -51,11 +48,6 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
             <Button variant="secondary">Sign out</Button>
           </form>
         </Section>
-        {email && (
-          <Section title="Sign in without Canvas">
-            <SetPassword email={email} status={typeof password === "string" ? password : undefined} back="/settings" />
-          </Section>
-        )}
         <Section title="Canvas">
           <CanvasStatus connection={canvas} />
         </Section>
@@ -76,8 +68,11 @@ function CanvasStatus({ connection }: { connection: ConnectionSummary | null }) 
   if (!connection) {
     return (
       <div className="flex flex-col items-start gap-3">
-        <p className="text-muted">Not connected. You&apos;ll be asked to connect when you first bring in a course from Canvas.</p>
-        <ButtonLink href="/canvas/connect" variant="secondary">Connect Canvas</ButtonLink>
+        <p className="text-muted">
+          Not connected. You&apos;ll be asked to connect when you first pick a Canvas page or file as material, or press
+          Assign.
+        </p>
+        <ButtonLink href="/canvas/connect" variant="secondary">Connect with Canvas</ButtonLink>
       </div>
     );
   }
@@ -86,28 +81,16 @@ function CanvasStatus({ connection }: { connection: ConnectionSummary | null }) 
       <Button variant="secondary">Disconnect</Button>
     </form>
   );
-  if (connection.mode === "practice") {
-    return (
-      <div className="flex flex-col items-start gap-3">
-        <p>Using <strong>practice Canvas</strong>: made-up courses and students.</p>
-        <div className="flex flex-wrap gap-3">
-          <ButtonLink href="/canvas/connect" variant="secondary">Connect your real Canvas</ButtonLink>
-          {disconnectButton}
-        </div>
-      </div>
-    );
-  }
   return (
     <div className="flex flex-col items-start gap-3">
       <dl className="flex flex-col gap-3">
         <Row label="Connected as">{connection.canvasUserName}</Row>
-        <Row label="Token">
-          ending in <span className="font-mono" translate="no">{connection.tokenLast4}</span>, added{" "}
+        <Row label="Connected">
           <LocalTime value={connection.addedAt} style="date" />
         </Row>
       </dl>
       <div className="flex flex-wrap gap-3">
-        <ButtonLink href="/canvas/connect" variant="secondary">Replace token</ButtonLink>
+        <ButtonLink href="/canvas/connect" variant="secondary">Connect again</ButtonLink>
         {disconnectButton}
       </div>
     </div>

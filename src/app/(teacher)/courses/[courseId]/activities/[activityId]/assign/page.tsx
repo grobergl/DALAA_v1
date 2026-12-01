@@ -40,11 +40,8 @@ export default async function AssignPage({ params }: PageProps<"/courses/[course
     );
   } else if (!course.canvasLinked) {
     body = (
-      <EmptyState
-        title="Connect this course to Canvas first"
-        action={<ButtonLink href={`/courses/${course.id}/canvas`}>Connect to Canvas</ButtonLink>}
-      >
-        <p>DALAA adds the assignment to this course&apos;s Canvas course.</p>
+      <EmptyState title="Link this course to Canvas first">
+        <p>Open DALAA from this course in Canvas once (Study Chat in the course menu); then DALAA can add the assignment there.</p>
       </EmptyState>
     );
   } else if (!canvas) {

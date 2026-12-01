@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { inFrame } from "@/components/embed";
-import { PracticeTag } from "@/components/practice-tag";
 import type { Tab } from "@/components/tab-match";
 import { Tabs } from "@/components/tabs";
 import { loadTaughtCourse } from "@/courses/load";
@@ -28,7 +27,7 @@ export default async function CourseLayout({ children, params }: LayoutProps<"/c
     },
     { href: `${base}/materials`, label: "Materials", also: [`${base}/content`] },
     { href: `${base}/grading`, label: "Results" },
-    { href: `${base}/dalaa`, label: "Setup", also: [`${base}/students`, `${base}/canvas`] },
+    { href: `${base}/dalaa`, label: "Setup", also: [`${base}/students`] },
     { href: `${base}/help`, label: "Help" },
   ];
   // Inside Canvas, Canvas's own course menu does the switching.
@@ -45,10 +44,7 @@ export default async function CourseLayout({ children, params }: LayoutProps<"/c
             <span aria-hidden className="text-muted">
               ›
             </span>
-            <span className="flex items-center gap-2">
-              <CourseSwitcher name={course.code || course.title} base={base} tabs={tabs} courses={others} />
-              {course.isPractice && <PracticeTag />}
-            </span>
+            <CourseSwitcher name={course.code || course.title} base={base} tabs={tabs} courses={others} />
           </nav>
           <p className="text-sm text-muted">
             {course.title} · {course.term}, {course.students} {course.students === 1 ? "student" : "students"}

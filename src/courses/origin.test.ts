@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { testDb } from "@/test/db";
 import type { Actor } from "@/db/scope";
-import { createCourse } from "./create";
+import { createCourse } from "@/test/course";
 import { keepFrom, originCourse, originListPath } from "./origin";
 
 describe("originCourse", () => {

@@ -63,7 +63,7 @@ export async function getTakenActivity(db: Db, actor: Actor, activityId: string)
     Omit<TakenActivity, "readings" | "canvasCourseUrl"> & { canvasCourseId: string | null }
   >(
     `select a.id, a.course_id as "courseId", a.tool, a.title, coalesce(t.settings, a.settings) as settings,
-            case when c.is_practice then null else c.canvas_course_id end as "canvasCourseId"
+            case when c.canvas_course_id ~ '^[0-9]+$' then c.canvas_course_id end as "canvasCourseId"
        from activities a
        join courses c on c.id = a.course_id
        left join attempts t on t.activity_id = a.id and t.user_id = $${where.values.length + 1}

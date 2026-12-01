@@ -3,8 +3,8 @@
  * chassis doesn't ask who they are). The chassis routes
  * `/courses/[id]/activities/new/[tool]`, `/courses/[id]/activities/[activityId]`,
  * its `setup/[step]` wizard pages
- * and the student's `/activities/[activityId]` look a tool's screens up here. Server-only: catalog.ts stays light enough
- * for the landing page.
+ * and the student's `/activities/[activityId]` look a tool's screens up here. Server-only: catalog.ts stays light
+ * enough for client components.
  */
 
 import type { ReactNode } from "react";

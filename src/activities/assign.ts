@@ -11,7 +11,7 @@
 
 import { CanvasError, type CanvasAssignmentGroup } from "@/canvas/client";
 import type { TeacherCanvas } from "@/canvas/connection";
-import { canvasIdOf, taughtCourse } from "@/canvas/sync";
+import { canvasIdOf, taughtCourse } from "@/courses/class-list";
 import type { Actor } from "@/db/scope";
 import type { Db } from "@/db/types";
 import { ltiUrls } from "@/lti/config";
@@ -37,7 +37,7 @@ export type AssignResult =
   | {
       ok: false;
       /** "connect" and "reconnect" mean: show a link to connect Canvas. */
-      problem: "connect" | "reconnect" | "not-yours" | "not-linked" | "wrong-canvas" | "linked-by-hand" | "refused";
+      problem: "connect" | "reconnect" | "not-yours" | "not-linked" | "linked-by-hand" | "refused";
       reason: string;
     };
 
@@ -76,14 +76,6 @@ export async function assignActivity(
   const course = await taughtCourse(db, actor, activity.courseId);
   if (!course) return refuse("not-yours", "That activity isn't one of yours.");
   if (!course.canvas_course_id) return refuse("not-linked", "This course isn't linked to a Canvas course yet.");
-  if (course.is_practice !== (canvas.mode === "practice")) {
-    return refuse(
-      "wrong-canvas",
-      course.is_practice
-        ? "This is a practice course. Switch to practice Canvas to assign in it."
-        : "This course is in real Canvas, but you're connected to practice Canvas. Connect your Canvas account to assign in it.",
-    );
-  }
   if (request.lockAt && request.dueAt && request.lockAt < request.dueAt) {
     return refuse("refused", "The close date can't be before the due date.");
   }
@@ -182,7 +174,7 @@ export async function assignSetup(
   );
   const course = await taughtCourse(db, actor, activity.courseId);
   let groups: CanvasAssignmentGroup[] | null = null;
-  if (canvas && course?.canvas_course_id && course.is_practice === (canvas.mode === "practice")) {
+  if (canvas && course?.canvas_course_id) {
     try {
       groups = (await canvas.client.assignmentGroups(canvasIdOf(course.canvas_course_id))).sort(
         (a, b) => a.position - b.position,

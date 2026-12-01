@@ -1,9 +1,10 @@
 /**
  * The only code that speaks HTTP to Canvas (CLAUDE.md, docs/CANVAS.md).
  *
- * The same client talks to real Canvas (byu.instructure.com) and to practice
- * Canvas (this app's /practice-canvas, fake data): only `baseUrl` and `token`
- * differ. Pages and decision logic never call fetch themselves.
+ * It talks to Canvas's REST API with a teacher's OAuth token (pages, files,
+ * Assign) and to the LTI services with a service token (NRPS, AGS). Tests
+ * point it at a fake Canvas (src/test/fake-canvas/). Pages and decision logic
+ * never call fetch themselves.
  *
  * Never log headers, tokens, or bodies. Errors carry a kind and a status only.
  */
@@ -361,24 +362,8 @@ export function canvasClient(config: CanvasConfig) {
   };
 
   return {
-    /** Who the token belongs to. Used to verify a token before storing it. */
+    /** Who the token belongs to: the name shown under Settings after connecting. */
     self: () => getOne<CanvasUser>("/api/v1/users/self"),
-
-    /** Courses the token's owner teaches, current and upcoming. */
-    coursesTaught: () =>
-      getAll<CanvasCourse>(
-        "/api/v1/courses?enrollment_type=teacher&state[]=available&state[]=unpublished" +
-          "&include[]=term&include[]=total_students",
-      ),
-
-    sections: (courseId: number) => getAll<CanvasSection>(`/api/v1/courses/${courseId}/sections`),
-
-    /** Student enrollments, including concluded ones (Canvas says "completed"). */
-    studentEnrollments: (courseId: number) =>
-      getAll<CanvasEnrollment>(
-        `/api/v1/courses/${courseId}/enrollments?type[]=StudentEnrollment` +
-          "&state[]=active&state[]=invited&state[]=completed&state[]=inactive",
-      ),
 
     /** Every wiki page in the course, published or not (teachers often hide a case until class). */
     pages: (courseId: number) => getAll<CanvasPage>(`/api/v1/courses/${courseId}/pages?sort=title`),

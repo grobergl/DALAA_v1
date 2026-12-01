@@ -1,7 +1,7 @@
 import { generateKeyPairSync, randomUUID } from "node:crypto";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { NrpsMember } from "@/canvas/client";
-import { createCourse } from "@/courses/create";
+import { createCourse } from "@/test/course";
 import { getTaughtCourse, listRoster } from "@/courses/queries";
 import type { Actor } from "@/db/scope";
 import type { Db } from "@/db/types";

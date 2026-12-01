@@ -1,8 +1,8 @@
 /**
  * "Sync with Canvas" for a course opened through LTI (D-020): the class list
  * comes from Names and Role Provisioning (NRPS), using the memberships URL the
- * latest launch sent, and goes through the same sync as the REST path
- * (src/canvas/sync.ts): adds and flags, never deletes.
+ * latest launch sent, applied by src/courses/class-list.ts: adds and flags,
+ * never deletes.
  *
  * - Identity is the login ID, as in a launch: the `login_id` custom field when
  *   Canvas includes it, else the email (D-025). No login ID, no account.
@@ -13,8 +13,7 @@
 
 import { normalizeNetId } from "@/auth/admit";
 import { CanvasError, canvasClient, type NrpsMember } from "@/canvas/client";
-import type { ImportPlan } from "@/canvas/import-plan";
-import { applyPlan, taughtCourse, type SyncResult } from "@/canvas/sync";
+import { applyPlan, taughtCourse, type ClassList, type SyncResult } from "@/courses/class-list";
 import { upsertStudent } from "@/courses/students";
 import type { Actor } from "@/db/scope";
 import type { Db } from "@/db/types";
@@ -38,8 +37,8 @@ function loginIdOf(member: NrpsMember): string | null {
  * What the class list from NRPS will add, and each student's platform id (by
  * login ID) for sending grades. Pure, so every oddity is a fixture test.
  */
-export function planFromMembers(members: NrpsMember[]): ImportPlan & { subs: Map<string, string> } {
-  const students: ImportPlan["students"] = [];
+export function planFromMembers(members: NrpsMember[]): ClassList & { subs: Map<string, string> } {
+  const students: ClassList["students"] = [];
   const subs = new Map<string, string>();
   const seen = new Set<string>();
   let notEnrolled = 0;

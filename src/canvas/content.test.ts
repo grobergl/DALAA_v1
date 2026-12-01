@@ -2,18 +2,17 @@ import { randomUUID } from "node:crypto";
 import { beforeEach, describe, expect, it } from "vitest";
 import { testDb } from "@/test/db";
 import { MAX_UPLOAD_BYTES, readContent } from "@/content/read";
-import { createCourse } from "@/courses/create";
+import { createCourse, linkedCourse } from "@/test/course";
 import type { Actor } from "@/db/scope";
 import type { Db } from "@/db/types";
 import { canvasClient, type CanvasFile } from "./client";
 import type { TeacherCanvas } from "./connection";
 import { fetchCanvasFile, fetchCanvasPage, listCanvasContent, listCourseCanvasContent, saveFromCanvas } from "./content";
-import { importCourse } from "./import";
-import { PRACTICE_TOKEN, practiceCanvas } from "./practice/server";
+import { PRACTICE_TOKEN, practiceCanvas } from "@/test/fake-canvas/server";
 
 const BASE = "https://dalaa.test/practice-canvas";
 
-/** The real client against practice Canvas, recording each request. */
+/** The real client against the fake Canvas, recording each request. */
 function practice(token = PRACTICE_TOKEN) {
   const calls: string[] = [];
   const client = canvasClient({
@@ -155,7 +154,7 @@ describe("a course's Canvas content", () => {
   let prof: Actor;
   let other: Actor;
   let courseId: string;
-  const asPractice: () => TeacherCanvas = () => ({ client: practice().client, mode: "practice" });
+  const asPractice: () => TeacherCanvas = () => ({ client: practice().client });
 
   beforeEach(async () => {
     db = await testDb();
@@ -169,9 +168,7 @@ describe("a course's Canvas content", () => {
     };
     prof = await actor("prof");
     other = await actor("other");
-    const imported = await importCourse(db, prof, asPractice(), 1101, randomUUID());
-    if (!imported.ok) throw new Error(imported.reason);
-    courseId = imported.courseId;
+    courseId = await linkedCourse(db, prof, 1101);
   });
 
   it("lists the linked Canvas course's pages and files", async () => {
@@ -179,13 +176,11 @@ describe("a course's Canvas content", () => {
     expect(r.ok && r.list.pages.map((p) => p.url)).toContain("case-harbor-bikes");
   });
 
-  it("says why it can't list: not linked, the other Canvas, not theirs, connection refused", async () => {
+  it("says why it can't list: not linked, not theirs, connection refused", async () => {
     const manual = await createCourse(db, prof, { creationKey: randomUUID(), code: "X", title: "X", term: "W", students: [] });
     expect(await listCourseCanvasContent(db, prof, asPractice(), manual.courseId)).toEqual({ ok: false, reason: "not-linked" });
-    const real: TeacherCanvas = { client: practice().client, mode: "canvas" };
-    expect(await listCourseCanvasContent(db, prof, real, courseId)).toEqual({ ok: false, reason: "wrong-canvas" });
     expect(await listCourseCanvasContent(db, other, asPractice(), courseId)).toEqual({ ok: false, reason: "not-yours" });
-    const expired: TeacherCanvas = { client: practice("expired").client, mode: "practice" };
+    const expired: TeacherCanvas = { client: practice("expired").client };
     expect(await listCourseCanvasContent(db, prof, expired, courseId)).toEqual({ ok: false, reason: "reconnect" });
   });
 
@@ -220,7 +215,7 @@ describe("a course's Canvas content", () => {
       reason: "That page isn't in Canvas anymore. Pick another.",
       reconnect: false,
     });
-    const expired: TeacherCanvas = { client: practice("expired").client, mode: "practice" };
+    const expired: TeacherCanvas = { client: practice("expired").client };
     expect(
       await saveFromCanvas(db, prof, expired, courseId, randomUUID(), { kind: "page", url: "case-harbor-bikes" }),
     ).toMatchObject({ ok: false, reconnect: true });

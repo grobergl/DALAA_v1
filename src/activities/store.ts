@@ -102,7 +102,7 @@ export async function getTaughtActivity(db: Db, actor: Actor, activityId: string
   const [row] = await db.query<Omit<TaughtActivity, "canvasCourseUrl"> & { canvasCourseId: string | null }>(
     `select a.id, a.course_id as "courseId", a.tool, a.title, a.status, a.points::float8 as points,
             a.settings, ${ASSIGNED_SQL} as assigned, a.setup_step as "setupStep",
-            case when c.is_practice then null else c.canvas_course_id end as "canvasCourseId"
+            case when c.canvas_course_id ~ '^[0-9]+$' then c.canvas_course_id end as "canvasCourseId"
        from activities a
        join courses c on c.id = a.course_id
       where ${where.text}`,

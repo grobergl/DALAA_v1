@@ -11,7 +11,7 @@ import type { Actor } from "@/db/scope";
 import type { Db } from "@/db/types";
 import { CanvasError, type CanvasClient, type CanvasFile, type CanvasPage } from "./client";
 import type { TeacherCanvas } from "./connection";
-import { canvasIdOf, taughtCourse } from "./sync";
+import { canvasIdOf, taughtCourse } from "@/courses/class-list";
 
 export type CanvasContentList = { pages: CanvasPage[]; files: CanvasFile[] };
 
@@ -67,7 +67,7 @@ function refusal(e: unknown, what: string): FetchedContent & { ok: false } {
 }
 
 /** Why a course's Canvas content can't be listed. */
-export type CourseContentProblem = "not-yours" | "not-linked" | "wrong-canvas" | "reconnect" | "unavailable";
+export type CourseContentProblem = "not-yours" | "not-linked" | "reconnect" | "unavailable";
 
 /** The Canvas course behind a DALAA course, if this teacher's connection can reach it. */
 async function linkedCanvasCourse(
@@ -79,8 +79,6 @@ async function linkedCanvasCourse(
   const course = await taughtCourse(db, actor, courseId);
   if (!course) return { ok: false, reason: "not-yours" };
   if (!course.canvas_course_id) return { ok: false, reason: "not-linked" };
-  // A practice course's pages live in practice Canvas, a real course's in real Canvas.
-  if (course.is_practice !== (canvas.mode === "practice")) return { ok: false, reason: "wrong-canvas" };
   return { ok: true, canvasCourseId: canvasIdOf(course.canvas_course_id) };
 }
 

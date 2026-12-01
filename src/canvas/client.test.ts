@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { CanvasError, assignmentBody, canvasClient, nextLink, servicePath, type AgsScore, type AssignmentInput } from "./client";
-import { PRACTICE_TOKEN, practiceCanvas } from "./practice/server";
+import { PRACTICE_TOKEN, practiceCanvas } from "@/test/fake-canvas/server";
 
-const BASE = "https://dalaa.test/practice-canvas";
+const BASE = "https://fake-canvas.local/practice-canvas";
 
-/** The real client, talking to practice Canvas through a fetch that counts calls. */
+/** The real client, talking to the fake Canvas through a fetch that counts calls. */
 function practice(token = PRACTICE_TOKEN, opts: { maxPages?: number } = {}) {
   const calls: string[] = [];
   const client = canvasClient({
@@ -25,21 +25,36 @@ const kindOf = (p: Promise<unknown>) =>
     (e: unknown) => (e instanceof CanvasError ? e.kind : String(e)),
   );
 
-describe("canvas client against practice Canvas", () => {
+/** A client whose Canvas answers pages of `size` items, `total` in all, linking each page to the next. */
+function paged(total: number, size: number, opts: { maxPages?: number } = {}) {
+  const calls: string[] = [];
+  const client = canvasClient({
+    baseUrl: BASE,
+    token: "t",
+    maxPages: opts.maxPages,
+    fetch: async (input) => {
+      const url = new URL(String(input));
+      calls.push(url.href);
+      const page = Number(url.searchParams.get("page") ?? "1");
+      const items = Array.from({ length: Math.max(0, Math.min(size, total - (page - 1) * size)) }, (_, k) => ({
+        url: `page-${(page - 1) * size + k}`,
+        title: `Page ${(page - 1) * size + k}`,
+      }));
+      const next = new URL(url);
+      next.searchParams.set("page", String(page + 1));
+      const headers: Record<string, string> = page * size < total ? { Link: `<${next.href}>; rel="next"` } : {};
+      return Response.json(items, { headers });
+    },
+  });
+  return { client, calls };
+}
+
+describe("canvas client", () => {
   it("identifies the token's owner", async () => {
     expect(await practice().client.self()).toEqual({ id: 9001, name: "Practice Professor" });
   });
 
-  it("lists the courses the teacher teaches, with terms", async () => {
-    const courses = await practice().client.coursesTaught();
-    expect(courses.map((c) => [c.course_code, c.term?.name])).toEqual([
-      ["BUS M 361", "Winter 2027"],
-      ["BUS M 499", "Winter 2027"],
-      ["MKTG 201", "Fall 2026"],
-    ]);
-  });
-
-  it("asks Canvas for English, so built-in names like the default term aren't translated at random", async () => {
+  it("asks Canvas for English, so built-in names aren't translated at random", async () => {
     // Node's fetch sends `Accept-Language: *`, and Canvas answers a wildcard
     // with its first locale (Arabic): "Default Term" came back as
     // "فصل دراسي افتراضي" (feedback 1f9a1ae0).
@@ -53,45 +68,32 @@ describe("canvas client against practice Canvas", () => {
         return practiceCanvas(req);
       },
     });
-    await client.coursesTaught();
+    await client.pages(1101);
     expect(seen).toEqual(["en"]);
   });
 
-  it("includes a cross-listed section", async () => {
-    const sections = await practice().client.sections(1101);
-    expect(sections.filter((s) => s.nonxlist_course_id !== null)).toHaveLength(1);
-  });
-
-  it("follows Link pagination to the end (230 students, 3 pages)", async () => {
-    const { client, calls } = practice();
-    const enrollments = await client.studentEnrollments(1103);
-    expect(enrollments).toHaveLength(230);
+  it("follows Link pagination to the end (230 pages of a course, 3 requests)", async () => {
+    const { client, calls } = paged(230, 100);
+    expect(await client.pages(1)).toHaveLength(230);
     expect(calls).toHaveLength(3);
   });
 
   it("raises instead of truncating past the page cap", async () => {
-    expect(await kindOf(practice(PRACTICE_TOKEN, { maxPages: 2 }).client.studentEnrollments(1103))).toBe(
-      "too-many-pages",
-    );
-  });
-
-  it("asks for concluded enrollments too (Canvas calls them completed)", async () => {
-    const states = new Set((await practice().client.studentEnrollments(1101)).map((e) => e.enrollment_state));
-    expect([...states].sort()).toEqual(["active", "completed", "inactive", "invited"]);
+    expect(await kindOf(paged(230, 100, { maxPages: 2 }).client.pages(1))).toBe("too-many-pages");
   });
 
   it("maps Canvas failures to kinds the UI can act on", async () => {
     expect(await kindOf(practice("not-a-practice-token").client.self())).toBe("token-rejected");
     expect(await kindOf(practice("practice-throttled").client.self())).toBe("rate-limited");
-    expect(await kindOf(practice().client.sections(4242))).toBe("not-found");
+    expect(await kindOf(practice().client.pages(4242))).toBe("not-found");
   });
 
   it("treats network failures, 5xx, and non-list bodies as errors, never as empty lists", async () => {
     const respond = (make: () => Response | Promise<Response>) =>
       canvasClient({ baseUrl: BASE, token: "t", fetch: async () => make() });
-    expect(await kindOf(respond(() => Promise.reject(new Error("offline"))).sections(1))).toBe("unavailable");
-    expect(await kindOf(respond(() => new Response("oops", { status: 502 })).sections(1))).toBe("unavailable");
-    expect(await kindOf(respond(() => Response.json({ not: "a list" })).sections(1))).toBe("bad-response");
+    expect(await kindOf(respond(() => Promise.reject(new Error("offline"))).pages(1))).toBe("unavailable");
+    expect(await kindOf(respond(() => new Response("oops", { status: 502 })).pages(1))).toBe("unavailable");
+    expect(await kindOf(respond(() => Response.json({ not: "a list" })).pages(1))).toBe("bad-response");
   });
 
   it("never puts the token in an error message", async () => {
@@ -120,7 +122,7 @@ describe("assignments", () => {
     expect(await kindOf(practice().client.assignmentGroups(4242))).toBe("not-found");
   });
 
-  it("makes an external-tool assignment in practice Canvas, then changes only what's given", async () => {
+  it("makes an external-tool assignment in the fake Canvas, then changes only what's given", async () => {
     const { client } = practice();
     const [, group] = await client.assignmentGroups(1102);
     const made = await client.createAssignment(1102, { ...input, groupId: group.id });

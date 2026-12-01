@@ -10,7 +10,7 @@
 
 import { randomUUID } from "node:crypto";
 import { chatModel } from "../src/ai/models";
-import { PRACTICE_PAGES } from "../src/canvas/practice/data";
+import { PRACTICE_PAGES } from "../src/test/fake-canvas/data";
 import { saveContent } from "../src/content/store";
 import { db } from "../src/db/client";
 import { databaseUrl } from "../src/db/url";

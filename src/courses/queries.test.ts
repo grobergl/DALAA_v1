@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { testDb } from "@/test/db";
 import type { Actor } from "@/db/scope";
-import { createCourse } from "./create";
+import { createCourse } from "@/test/course";
 import { getTaughtCourse, listRoster, listTakenCourses, listTaughtCourses, notTeachingReason } from "./queries";
 
 describe("listTaughtCourses", () => {
@@ -38,7 +38,7 @@ describe("listTaughtCourses", () => {
 
     const actor: Actor = { userId: prof, institutionId: inst, netId: "prof", displayName: "prof", isStaff: true, isAdmin: false };
     expect(await listTaughtCourses(db, actor)).toEqual([
-      { id: mine, code: "MINE 1", title: "T", term: "Winter 2027", students: 2, isPractice: false, canvasLinked: false, canvasSyncedAt: null },
+      { id: mine, code: "MINE 1", title: "T", term: "Winter 2027", students: 2, canvasLinked: false, canvasSyncedAt: null },
     ]);
   });
 });

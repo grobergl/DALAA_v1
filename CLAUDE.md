@@ -106,9 +106,8 @@ Detailed design: `docs/CANVAS.md`. Non-negotiables:
   API through each teacher's OAuth token: pages, files, Assign). No page calls
   Canvas directly.
 - **Everyone arrives through Canvas** (D-047). Don't build sign-in, course
-  setup or rosters that work without a launch. Pasted tokens, the REST course
-  import, practice Canvas and sign-in outside Canvas are legacy, to be removed:
-  don't extend them.
+  setup or rosters that work without a launch. The only sign-ins outside
+  Canvas are the admin-only one and the local dev stand-in.
 - **LTI is written fresh from the spec.** Never copy from `scholarly`. OIDC
   state and nonce live in Postgres (expiring, one use), not cookies; accept an
   `iss` only from the allowed list.
@@ -122,10 +121,10 @@ Detailed design: `docs/CANVAS.md`. Non-negotiables:
   sign in; keying on anything else gives every student a second, empty account.
   A launch, sync or signup whose email matches an existing user links to it
   (D-024).
-- **`admit()` decides who may sign in; the LTI launch says who they are.**
-  Canvas's role decides teacher or student per course. Until the legacy
-  sign-in is removed (D-047): a password never makes anyone staff, and the
-  shared test teacher and student are test-only.
+- **The LTI launch says who people are; Canvas's role decides teacher or
+  student per course.** Outside Canvas, a password signs in only an
+  allowlisted admin (`src/auth/password.ts`), and `admit()` (the dev
+  stand-in) never creates a student.
 - **Roster sync adds and flags; it never deletes.**
 - **Grades post on an explicit push, never automatically** (AGS). An unconfirmed push
   is never recorded as sent. A grade edited in Canvas is a category to report,
@@ -167,7 +166,8 @@ Detailed design: `docs/CANVAS.md`. Non-negotiables:
 - `src/lti/` — LTI 1.3: login, launch, roster (NRPS), deep linking, grades
   (AGS), keys. `src/canvas/` — the only HTTP client for Canvas (`client.ts`),
   OAuth, the token vault, `connection.ts` (the only place a teacher's client is
-  built). `import*.ts`, REST `sync` and `practice/` are legacy (D-047).
+  built). `src/courses/class-list.ts` applies a class list (adds and flags,
+  never deletes). `src/test/` holds fixtures, including a fake Canvas.
 - `src/tools/` — the activity tools (`study-chat/` is the first); a tool
   registers its screens in `screens.ts`.
 - `src/components/` — shared UI (`ui.tsx`, `tabs.tsx`).
@@ -190,14 +190,9 @@ Detailed design: `docs/CANVAS.md`. Non-negotiables:
   deployments share one database and one `CANVAS_TOKEN_KEY`.
 - **Every new table gets `enable row level security`.** Supabase's REST API can
   read the public schema otherwise.
-- **Until practice Canvas is removed (D-047) it stays obviously fake:**
-  practice NetIDs start `practice.`, practice courses are flagged
-  `is_practice`, and practice Canvas ids are stored per teacher. Keep all
-  three.
 - **Visual previews of unbuilt features say so** (`PreviewNote`), and marketing
   copy makes no claim we can't back: no uncited statistics, no BYU approval
-  until it's granted. Landing screenshots in `public/landing/` are real
-  captures; retake them when the UI changes.
+  until it's granted.
 
 ## Working style
 

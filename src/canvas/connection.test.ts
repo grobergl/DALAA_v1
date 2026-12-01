@@ -3,14 +3,10 @@ import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { testDb } from "@/test/db";
 import type { Actor } from "@/db/scope";
 import type { Db } from "@/db/types";
-import { canvasClient } from "./client";
-import { practiceCanvas } from "./practice/server";
 import {
   beginOAuth,
   clientFor,
-  connectPractice,
   connectReturnPath,
-  connectWithToken,
   disconnect,
   finishOAuth,
   getConnection,
@@ -51,10 +47,6 @@ describe("canvas connections", () => {
   let db: Db;
   let prof: Actor;
 
-  // Stand-in for real Canvas: practice Canvas accepts tokens starting "practice-".
-  const fakeCanvas = (token: string) =>
-    canvasClient({ baseUrl: "https://canvas.test", token, fetch: async (i, init) => practiceCanvas(new Request(i, init)) });
-
   beforeEach(async () => {
     db = await testDb();
     const [{ id: inst }] = await db.query<{ id: string }>("select id from institutions");
@@ -65,57 +57,46 @@ describe("canvas connections", () => {
     prof = { userId: id, institutionId: inst, netId: "prof", displayName: "Prof", isStaff: true, isAdmin: false };
   });
 
-  it("stores a token only after Canvas accepts it, encrypted, showing the last 4", async () => {
-    expect(await connectWithToken(db, prof, "  practice-good-1a2b ", fakeCanvas)).toEqual({
-      ok: true,
-      canvasUserName: "Practice Professor",
-    });
-    const [row] = await db.query<{ token_ciphertext: string }>("select token_ciphertext from canvas_connections");
-    expect(row.token_ciphertext).not.toContain("practice-good");
-    expect(await getConnection(db, prof)).toMatchObject({ mode: "canvas", tokenLast4: "1a2b" });
-  });
-
-  it("doesn't store a token Canvas rejects, or an empty one", async () => {
-    expect(await connectWithToken(db, prof, "wrong-token", fakeCanvas)).toEqual({ ok: false, reason: "rejected" });
-    expect(await connectWithToken(db, prof, "   ", fakeCanvas)).toEqual({ ok: false, reason: "empty" });
-    expect(await getConnection(db, prof)).toBeNull();
-  });
-
-  it("reports Canvas being down without storing anything", async () => {
-    const down = (token: string) => canvasClient({ baseUrl: "https://x", token, fetch: () => Promise.reject(new Error("offline")) });
-    expect(await connectWithToken(db, prof, "practice-x", down)).toEqual({ ok: false, reason: "unavailable" });
-    expect(await getConnection(db, prof)).toBeNull();
-  });
+  /** Connected through OAuth ("Connect with Canvas"), the only way now (D-047). */
+  const connect = (accessToken = "oauth-access-1111") =>
+    beginOAuth(db, prof, "/").then((state) =>
+      finishOAuth(db, prof, { code: "c", state, error: null }, async () => ({
+        accessToken,
+        refreshToken: null,
+        expiresAt: null,
+        user: { id: 140, name: "Nathan" },
+      })),
+    );
 
   it("replaces, never duplicates: one connection per teacher", async () => {
-    await connectWithToken(db, prof, "practice-first-aaaa", fakeCanvas);
-    await connectWithToken(db, prof, "practice-second-bbbb", fakeCanvas);
+    await connect("oauth-first-aaaa");
+    await connect("oauth-second-bbbb");
     expect(await db.query("select 1 from canvas_connections")).toHaveLength(1);
-    expect((await getConnection(db, prof))?.tokenLast4).toBe("bbbb");
-    await connectPractice(db, prof);
-    expect(await getConnection(db, prof)).toMatchObject({ mode: "practice", tokenLast4: null });
+    expect(await getConnection(db, prof)).toMatchObject({ tokenLast4: "bbbb", canvasUserName: "Nathan" });
   });
 
-  it("builds a working client for a practice connection, and none after disconnecting", async () => {
-    await connectPractice(db, prof);
-    const canvas = await clientFor(db, prof);
-    expect(canvas?.mode).toBe("practice");
-    expect((await canvas!.client.coursesTaught()).map((c) => c.course_code)).toContain("BUS M 361");
+  it("builds a client for a connection, and none after disconnecting", async () => {
+    await connect();
+    expect(await clientFor(db, prof)).not.toBeNull();
     await disconnect(db, prof);
     expect(await clientFor(db, prof)).toBeNull();
   });
 
+  it("treats a practice connection from before D-047 as not connected", async () => {
+    await db.query("insert into canvas_connections (user_id, mode, canvas_user_id, canvas_user_name) values ($1, 'practice', 9001, 'P')", [
+      prof.userId,
+    ]);
+    expect(await clientFor(db, prof)).toBeNull();
+    expect(await getConnection(db, prof)).toBeNull();
+  });
+
   it("surfaces an unreadable stored token as a VaultError, not a crash", async () => {
-    await connectWithToken(db, prof, "practice-good-1a2b", fakeCanvas);
+    await connect();
     await db.query("update canvas_connections set token_ciphertext = 'v1.garbage.x.y'");
     await expect(clientFor(db, prof)).rejects.toThrow(VaultError);
   });
 
-  it("refuses non-staff", async () => {
-    await expect(connectPractice(db, { ...prof, isStaff: false })).rejects.toThrow(/Only instructors/);
-  });
-
-  it("the database refuses a real connection without a token, or a practice one with", async () => {
+  it("the database refuses a real connection without a token", async () => {
     await expect(
       db.query("insert into canvas_connections (user_id, mode, canvas_user_id, canvas_user_name) values ($1, 'canvas', 1, 'x')", [
         prof.userId,
@@ -152,7 +133,7 @@ describe("canvas connections", () => {
       expect(row.token_ciphertext).not.toContain("oauth-access");
       expect(openToken(row.token_ciphertext)).toBe("oauth-access-1111");
       expect(openToken(row.refresh_ciphertext!)).toBe("oauth-refresh-2222");
-      expect(await getConnection(db, prof)).toMatchObject({ mode: "canvas", tokenLast4: "1111", canvasUserName: "Nathan" });
+      expect(await getConnection(db, prof)).toMatchObject({ tokenLast4: "1111", canvasUserName: "Nathan" });
     });
 
     it("a state works once, only for the teacher who started it, and not after it expires", async () => {
@@ -200,7 +181,7 @@ describe("canvas connections", () => {
         refreshed.push(r);
         return tokens({ accessToken: "oauth-access-3333", refreshToken: null, user: null });
       };
-      expect((await clientFor(db, prof, { refresh }))?.mode).toBe("canvas");
+      expect(await clientFor(db, prof, { refresh })).not.toBeNull();
       expect(refreshed).toEqual(["oauth-refresh-2222"]);
       const row = await stored();
       expect(openToken(row.token_ciphertext)).toBe("oauth-access-3333");
@@ -219,18 +200,12 @@ describe("canvas connections", () => {
       const refuse = async (): Promise<OAuthTokens> => {
         throw new CanvasError("token-rejected", 400);
       };
-      expect((await clientFor(db, prof, { refresh: refuse }))?.mode).toBe("canvas");
+      expect(await clientFor(db, prof, { refresh: refuse })).not.toBeNull();
       expect(openToken((await stored()).token_ciphertext)).toBe("oauth-access-1111");
     });
 
-    it("pasting a token or choosing practice clears the OAuth tokens", async () => {
-      await finishOAuth(db, prof, { code: "c", state: await beginOAuth(db, prof, "/"), error: null }, async () => tokens());
-      await connectWithToken(db, prof, "practice-good-1a2b", fakeCanvas);
-      expect(await stored()).toMatchObject({ refresh_ciphertext: null, token_expires_at: null });
-    });
-
     it("the database refuses a refresh token without an expiry", async () => {
-      await connectWithToken(db, prof, "practice-good-1a2b", fakeCanvas);
+      await connect();
       await expect(db.query("update canvas_connections set refresh_ciphertext = 'x'")).rejects.toThrow(/check constraint/);
     });
   });
