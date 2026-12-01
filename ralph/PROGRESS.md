@@ -74,3 +74,9 @@ pass, newest at the bottom: `## <UTC time> · T<nn> <title> · done|partial|bloc
 - `blockAtLine(text, line)` in `src/components/reading-blocks.ts` maps a 0-based line to its block's index; the parser now records each block's starting line (one parse, no second copy of the rules). A blank line belongs to the block above it (or the first block); list-item and quote continuations stay with their block. Tests in `reading-blocks.test.ts`.
 - `ReadingText` marks each block with `data-block={index}`. The material editor (`material-editor.tsx`) has a small "Show in preview" pill beside the Text label: it takes the cursor's line, scrolls only the preview box to that block (the page doesn't move on a wide screen), outlines it for 1.5 s, and on a phone (preview below the text) also scrolls the page to the preview.
 - Browser (dev :3001, teacher `ralph.t04`, BUS M 499 "case.pdf", 13k chars): 1280 lands the cursor's paragraph at the top of the preview with no page scroll; 390 brings the preview up with the paragraph outlined. Report a7fa855b read in full (no screenshot). Release note added. Resolve a7fa855b at T11.
+
+## 2026-12-01 09:03 UTC · T11 CHECKPOINT B (final) · done
+- Lint, typecheck and tests green on Node 22 (735 tests). No migrations since main, so nothing applied to production.
+- PR #211 (https://github.com/nmccaul/DALAA_v1/pull/211) merged on green `ci-ok` as `406f009`; production deploy READY; `/api/health` reports the database up, `/api/lti/jwks` returns a key, `/` loads (redirects to `/sign-in`, 200).
+- Resolved reports b5183e5f, e4a2f33b, edb78d21, a7fa855b. 31dee5c9 stays open (markdown suggestions, out of scope).
+- Every task is `[x]`; `ralph/STATUS` is DONE. Still for Nathan: **re-save DALAA's developer key on gitgrade** (from T03/T05) so the teacher-only course menu entry takes effect.

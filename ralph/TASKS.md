@@ -46,4 +46,4 @@ add a release-notes line when a teacher would notice.
 
 - [x] **T10 "Show in preview" in the material editor.** Report a7fa855b: in long texts it's hard to find the part you're editing in the preview. In the material editor (`courses/[courseId]/materials/[materialId]/material-editor.tsx` and the preview rendered by `src/components/reading-text.tsx` / `reading-blocks.ts`): a small "Show in preview" button that scrolls the preview to the block holding the cursor (map the cursor's line to the block). **Done when:** a test for the line → block mapping; browser check with a long text at both widths.
 
-- [ ] **T11 CHECKPOINT B (final).** Checkpoint procedure, resolve the reports of T06–T10 that are `[x]` (T07 has no report), then write `DONE` to `ralph/STATUS`.
+- [x] **T11 CHECKPOINT B (final).** Checkpoint procedure, resolve the reports of T06–T10 that are `[x]` (T07 has no report), then write `DONE` to `ralph/STATUS`.
