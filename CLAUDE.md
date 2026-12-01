@@ -211,10 +211,27 @@ Detailed design: `docs/CANVAS.md`. Non-negotiables:
 - A change a teacher would notice adds a plain-language line to
   `src/help/release-notes.ts` (the Help tab's release notes) in the same PR.
 
+## Contributors other than Nathan (read this first)
+
+**If you are not working in Nathan's own sessions** (for example Dr. Sampson,
+or an AI agent running for him), the shipping authorization below **does not
+apply to you**. Instead:
+
+- Branch from `origin/main`, open a PR to `main`, and **stop there. Never merge**
+  (no `gh pr merge`, with or without `--auto`). Nathan reviews and merges every
+  PR from other contributors.
+- Never touch production: no `scripts/migrate-prod.sh`, no `--prod` commands,
+  no Vercel, no Canvas admin settings. A migration in your PR is applied to
+  production by Nathan when he merges it.
+- Everything else in this file applies to you: the product rules, the
+  architecture and Canvas rules, the data rules, the checks before
+  committing, small PRs. `CONTRIBUTING.md` has the short version.
+
 ## How we ship (Nathan's standing authorization, 2026-11-08/09/11)
 
-This is the one place these rules live; `ralph/PROMPT.md`, `ralph/BUG-PROMPT.md`
-and README point here.
+**For Nathan's own sessions and the overnight loop only** (see above). This is
+the one place these rules live; `ralph/PROMPT.md`, `ralph/BUG-PROMPT.md` and
+README point here.
 
 1. **Branch from `origin/main`**, commit with explicit paths (`git add <paths>`,
    never `-A`). No `Co-Authored-By` trailer and no "Generated with Claude" line,
