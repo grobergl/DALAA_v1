@@ -80,9 +80,9 @@ export function screensFor(tool: string): ToolScreens | undefined {
 }
 
 /**
- * How a list row names an activity: the tool, then its kind when the tool
- * has one ("Study Chat · Argue · Pitch"), with the kind's icon, else the
- * tool's.
+ * How a list row names an activity: its kind when the tool has one ("Argue",
+ * with the kind's icon), else the tool's name and icon (Nathan 2026-12-01,
+ * feedback b5183e5f: just the kind, no repeats).
  */
 export function describeActivity(a: { tool: string; settings: Record<string, unknown> }): {
   label: string;
@@ -90,6 +90,5 @@ export function describeActivity(a: { tool: string; settings: Record<string, unk
 } {
   const tool = findTool(a.tool);
   const kind = screensFor(a.tool)?.kind?.(a.settings) ?? null;
-  const name = tool?.name ?? a.tool;
-  return { label: kind ? `${name} · ${kind.label}` : name, icon: kind?.icon ?? tool?.icon };
+  return { label: kind?.label ?? tool?.name ?? a.tool, icon: kind?.icon ?? tool?.icon };
 }

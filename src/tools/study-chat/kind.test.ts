@@ -4,8 +4,10 @@ import { MODE_SLUGS } from "./modes";
 import { groupOf } from "./wizard/types";
 
 describe("studyChatKind", () => {
-  it("names the wizard's group, with the style when the group has more than one", () => {
-    expect(studyChatKind({ mode: "pitch" })?.label).toBe("Argue · Pitch");
+  it("names just the wizard's group, never the style (feedback b5183e5f)", () => {
+    expect(studyChatKind({ mode: "pitch" })?.label).toBe("Argue");
+    expect(studyChatKind({ mode: "apply" })?.label).toBe("Apply");
+    expect(studyChatKind({ mode: "case-chat" })?.label).toBe("Apply");
     expect(studyChatKind({ mode: "explain" })?.label).toBe("Explain / teach back");
     expect(studyChatKind({ mode: "socratic" })?.label).toBe("Question");
   });

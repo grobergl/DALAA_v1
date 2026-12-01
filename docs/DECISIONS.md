@@ -365,6 +365,11 @@ reach production before the code) and those were test attempts anyway.
   then the length. The goal follows the kind: the first call suggests two
   kinds, each with its own goal; picking another asks for a goal for it
   (`suggestGoalFor`). A goal the teacher has typed is never replaced.
+- **Lists name an activity by its kind alone** (*2026-12-01, Nathan*,
+  feedback b5183e5f): the Activities tab shows the kind with its icon
+  ("Apply", "Argue"), not "Study Chat · Apply · Apply"; the style (Debate,
+  Pitch, Case chat) shows on the activity itself. An activity with no kind
+  yet shows its tool's name.
 - **Fewest student messages** (*2026-11-13, Nathan*): optional on Chat
   options. Before it, answering the question doesn't end the chat and Finish
   is held back; the message and time limits still end it. Students see it in
