@@ -1,5 +1,5 @@
 import { after } from "next/server";
-import { chatModel } from "@/ai/models";
+import { aiForActivity } from "@/ai/models";
 import { currentActor } from "@/auth/current";
 import { db } from "@/db/client";
 import { ASK_FAILED, askAboutClass, readHistory } from "@/results/ask";
@@ -20,7 +20,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/insights/[a
   const input = ((await request.json().catch(() => null)) ?? {}) as { question?: unknown; history?: unknown };
   const question = typeof input.question === "string" ? input.question : "";
 
-  const started = await askAboutClass(db(), chatModel(), actor, activityId, question, readHistory(input.history));
+  const started = await askAboutClass(db(), (await aiForActivity(db(), activityId)).chat, actor, activityId, question, readHistory(input.history));
   if (started.kind === "refused") return Response.json({ reason: started.reason }, { status: started.status });
   const { response, settled } = askResponse(started, ASK_FAILED);
   after(() => settled);

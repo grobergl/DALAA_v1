@@ -1,7 +1,7 @@
 import { ReadingText } from "@/components/reading-text";
 import type { ReactNode } from "react";
 import { after } from "next/server";
-import { graderModel } from "@/ai/models";
+import { aiFor } from "@/ai/models";
 import { readingFilePath } from "@/content/files";
 import { PdfPages } from "@/content/pdf-pages";
 import { db } from "@/db/client";
@@ -37,7 +37,7 @@ export async function StudyChatTake({ actor, activity }: TakeScreenProps) {
   const { attempt } = chat;
   const ended = attempt?.status === "completed" ? attempt : null;
   const result = ended ? await getResult(db(), ended.id) : null;
-  if (ended && result?.status !== "graded") after(() => gradeAttempt(db(), graderModel(), ended.id));
+  if (ended && result?.status !== "graded") after(async () => gradeAttempt(db(), (await aiFor(db(), activity.courseId)).grader, ended.id));
   const dispute = ended && result?.status === "graded" ? await latestDispute(db(), ended.id) : null;
   const endedReason = ended?.endedBy ? ENDED[ended.endedBy] : null;
   const needsWork = view.bringsWork && !ended && chat.work === null;

@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import Link from "next/link";
 import { activityMaterials } from "@/activities/materials";
-import { graderModel } from "@/ai/models";
+import { aiFor } from "@/ai/models";
 import { keepFrom } from "@/courses/origin";
 import { db } from "@/db/client";
 import { keepPicker, PICKER_PARAM, pickerRequest } from "@/lti/picker";
@@ -45,7 +45,7 @@ export async function GoalStep({ actor, course, searchParams }: CreateScreenProp
     );
   }
 
-  const suggested = await suggestTypes(db(), graderModel(), { userId: actor.userId, courseId: course.id }, materials);
+  const suggested = await suggestTypes(db(), (await aiFor(db(), course.id)).grader, { userId: actor.userId, courseId: course.id }, materials);
   const count = materials.readings.length + materials.guides.length;
 
   return (

@@ -1,7 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { chatModel } from "@/ai/models";
+import { aiForActivity, aiForAttempt } from "@/ai/models";
 import { requireActor } from "@/auth/current";
 import { db } from "@/db/client";
 import { sendGrades } from "@/lti/grades";
@@ -66,7 +66,7 @@ export async function sendGradesAction(form: FormData): Promise<void> {
 export async function runBriefAction(form: FormData): Promise<void> {
   const courseId = String(form.get("courseId"));
   const activityId = String(form.get("activityId"));
-  const result = await runBrief(db(), chatModel(), await requireActor(), activityId);
+  const result = await runBrief(db(), (await aiForActivity(db(), activityId)).chat, await requireActor(), activityId);
   const q = new URLSearchParams({ brief: result });
   if (form.get("names") === "1") q.set("names", "1");
   redirect(`${insightsPath(courseId, activityId)}?${q}#takeaways`);
@@ -78,5 +78,5 @@ export async function polishNoteAction(
   text: string,
   scores: { ai: number | null; teacher: number | null; max: number | null },
 ): Promise<{ text?: string; error?: string }> {
-  return polishNote(db(), chatModel(), await requireActor(), attemptId, text, scores);
+  return polishNote(db(), (await aiForAttempt(db(), attemptId)).chat, await requireActor(), attemptId, text, scores);
 }

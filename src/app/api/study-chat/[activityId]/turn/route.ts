@@ -1,5 +1,5 @@
 import { after } from "next/server";
-import { chatModel, graderModel } from "@/ai/models";
+import { aiForActivity } from "@/ai/models";
 import { currentActor } from "@/auth/current";
 import { db } from "@/db/client";
 import { sendTurn, validTurnKey } from "@/tools/study-chat/chat";
@@ -25,12 +25,12 @@ export async function POST(request: Request, ctx: RouteContext<"/api/study-chat/
     return Response.json({ reason: "That message didn't arrive. Reload the page and try again." }, { status: 400 });
   }
 
-  const model = chatModel();
-  const result = await sendTurn(db(), { reply: model, check: model }, actor, activityId, { clientKey, message });
+  const ai = await aiForActivity(db(), activityId);
+  const result = await sendTurn(db(), { reply: ai.chat, check: ai.chat }, actor, activityId, { clientKey, message });
   const { response, settled } = turnResponse(result);
   after(async () => {
     await settled;
-    await gradeIfEnded(db(), graderModel(), actor, activityId);
+    await gradeIfEnded(db(), ai.grader, actor, activityId);
   });
   return response;
 }

@@ -14,6 +14,7 @@
     "db:local": "pglite-server -p 54329 -m 10 -d .pgdata"
   },
   "dependencies": {
+    "@openrouter/ai-sdk-provider": "3.1.0",
     "@phosphor-icons/react": "^2.1.10",
     "@supabase/supabase-js": "2.118.0",
     "ai": "7.0.156",
