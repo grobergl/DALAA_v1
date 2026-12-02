@@ -9,6 +9,12 @@ export type ReleaseNote = { date: string; changes: string[] };
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    date: "2026-12-02",
+    changes: [
+      "Setup has a new \"AI and costs\" page: your DALAA credit, what this course's AI cost by day and by what it was for, and which students sent the most messages this week. You can set a weekly spending limit for all your courses; reaching it, or running out of credit, only warns you, and your students' AI keeps working. A co-teacher can choose to pay for a course's AI themselves.",
+    ],
+  },
+  {
     date: "2026-12-01",
     changes: [
       "Editing a material's text now has \"Show in preview\" above the text box: it scrolls \"How students read it\" to the part your cursor is in and outlines it for a moment, so you can check how that part looks in a long text.",
