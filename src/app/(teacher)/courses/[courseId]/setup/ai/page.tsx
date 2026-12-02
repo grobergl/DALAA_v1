@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { LOW_BALANCE_USD } from "@/ai/billing";
-import { COST_DAYS, courseCosts } from "@/ai/costs";
+import { COST_DAYS, courseCosts, dailyMessageLimit, DEFAULT_DAILY_MESSAGES } from "@/ai/costs";
 import { usd } from "@/ai/usage";
 import { LocalTime } from "@/components/local-time";
 import { SpendPanels } from "@/components/spend";
@@ -10,7 +10,7 @@ import { Button, inputStyles } from "@/components/ui";
 import { loadTaughtCourse } from "@/courses/load";
 import { db } from "@/db/client";
 import { Bar, Panel, StatTile, share } from "@/results/insights-charts";
-import { payForCourseAction, weeklyCapAction } from "./actions";
+import { dailyLimitAction, payForCourseAction, weeklyCapAction } from "./actions";
 
 export const metadata: Metadata = { title: "AI and costs" };
 
@@ -22,7 +22,7 @@ export const metadata: Metadata = { title: "AI and costs" };
 export default async function AiCostsPage({ params, searchParams }: PageProps<"/courses/[courseId]/setup/ai">) {
   const { actor, course } = await loadTaughtCourse((await params).courseId);
   const sp = await searchParams;
-  const c = await courseCosts(db(), actor, course.id);
+  const [c, daily] = await Promise.all([courseCosts(db(), actor, course.id), dailyMessageLimit(db(), course.id)]);
   if (!c) notFound();
   const { account, credit } = c;
   const cap = account.weeklyCapUsd;
@@ -42,6 +42,7 @@ export default async function AiCostsPage({ params, searchParams }: PageProps<"/
         </p>
       </header>
       {sp.saved === "limit" && <p role="status" className="rounded-panel bg-accent-soft px-4 py-2">Weekly limit saved.</p>}
+      {sp.saved === "daily" && <p role="status" className="rounded-panel bg-accent-soft px-4 py-2">Daily message limit saved.</p>}
       {sp.saved === "payer" && <p role="status" className="rounded-panel bg-accent-soft px-4 py-2">You now pay for this course&apos;s AI.</p>}
       {typeof sp.error === "string" && <p role="alert" className="rounded-panel bg-danger-soft px-4 py-2 text-danger">{sp.error}</p>}
 
@@ -121,6 +122,20 @@ export default async function AiCostsPage({ params, searchParams }: PageProps<"/
           </form>
         </Panel>
       )}
+
+      <Panel
+        title="Messages per student each day"
+        note={`For this course. A student who reaches it is told they can send more tomorrow; failed replies don't count. DALAA's default is ${DEFAULT_DAILY_MESSAGES}.`}
+      >
+        <form action={dailyLimitAction} className="flex flex-wrap items-end gap-3">
+          <input type="hidden" name="courseId" value={course.id} />
+          <label className="flex flex-col gap-1">
+            <span className="text-sm font-bold">Most messages in 24 hours</span>
+            <input name="limit" type="number" min={1} max={10000} defaultValue={daily} className={`${inputStyles} w-32`} />
+          </label>
+          <Button variant="secondary">Save</Button>
+        </form>
+      </Panel>
 
       <SpendPanels summary={c.course} days={COST_DAYS} />
 

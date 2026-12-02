@@ -8,7 +8,7 @@ import { testDb } from "@/test/db";
 import type { Actor } from "@/db/scope";
 import type { Db } from "@/db/types";
 import { dictate, DICTATION_REFUSED, finishChat, MAX_DICTATION_BYTES, readChat, sendTurn, type ChatModels, type SendResult } from "./chat";
-import { AI_PAUSED } from "./student-messages";
+import { AI_PAUSED, dailyLimitReached } from "./student-messages";
 import { STUDY_CHAT } from "./create";
 import type { StudyChatSettings } from "./schema";
 import { answering, draft, mirrorMaterials } from "./test-fixtures";
@@ -276,6 +276,17 @@ describe("a student's Study Chat", () => {
     expect(await send("Hi")).toEqual({ kind: "refused", reason: AI_PAUSED });
     expect(await turns()).toEqual([]);
     expect(models.reply.doStreamCalls).toHaveLength(0);
+  });
+
+  it("stops a student at the course's daily message limit; failed replies don't count (D-049)", async () => {
+    await db.query("update courses set daily_message_limit = 2 where id = $1", [course]);
+    expect(await send("One")).toMatchObject({ ok: true });
+    await db.query("insert into chat_turns (attempt_id, client_key, message, status) select attempt_id, gen_random_uuid(), 'lost', 'failed' from chat_turns limit 1");
+    expect(await send("Two")).toMatchObject({ ok: true });
+    expect(await send("Three")).toEqual({ kind: "refused", reason: dailyLimitReached(2) });
+    // A day later, the student can carry on.
+    await db.query("update chat_turns set sent_at = now() - interval '25 hours'");
+    expect(await send("Three")).toMatchObject({ ok: true });
   });
 
   it("refuses an empty or overlong message without starting anything", async () => {

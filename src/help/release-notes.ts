@@ -11,6 +11,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
     date: "2026-12-02",
     changes: [
+      "Each student can now send up to 150 Study Chat messages a day in a course, so one student (or a stuck page) can't run up the course's AI costs. Change the number on Setup → AI and costs. A student who reaches it is told they can send more tomorrow; replies that failed don't count.",
       "Setup has a new \"AI and costs\" page: your DALAA credit, what this course's AI cost by day and by what it was for, and which students sent the most messages this week. You can set a weekly spending limit for all your courses; reaching it, or running out of credit, only warns you, and your students' AI keeps working. A co-teacher can choose to pay for a course's AI themselves.",
     ],
   },
