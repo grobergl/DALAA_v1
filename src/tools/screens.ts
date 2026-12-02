@@ -20,6 +20,8 @@ import { studyChatConversation } from "./study-chat/conversation";
 import { STUDY_CHAT } from "./study-chat/create";
 import { StudyChatCreate } from "./study-chat/create-screen";
 import { studyChatKind, studyChatKinds } from "./study-chat/kind";
+import { defaultsFromForm } from "./study-chat/defaults";
+import { StudyChatDefaultsFields } from "./study-chat/defaults-form";
 import { StudyChatReview } from "./study-chat/review-screen";
 import { StudyChatTake } from "./study-chat/take-screen";
 import { StudyChatTranscript } from "./study-chat/transcript";
@@ -63,6 +65,15 @@ type ToolScreens = {
   kind?: (settings: Record<string, unknown>) => ActivityKind | null;
   /** Every kind a new activity of this tool can be, for the Help tab's "Kinds of activities". */
   kinds?: () => readonly KindGuide[];
+  /**
+   * What every new activity of this tool in a course starts with (Setup →
+   * Activity defaults, D-050): the form's fields for the stored part, and
+   * reading the submitted form back into a part to store (throws on a bad value).
+   */
+  defaults?: {
+    Fields: (props: { stored: unknown }) => ReactNode;
+    fromForm: (form: FormData) => Record<string, unknown>;
+  };
 };
 
 const SCREENS: Readonly<Record<string, ToolScreens>> = {
@@ -75,6 +86,7 @@ const SCREENS: Readonly<Record<string, ToolScreens>> = {
     conversation: studyChatConversation,
     kind: studyChatKind,
     kinds: studyChatKinds,
+    defaults: { Fields: StudyChatDefaultsFields, fromForm: defaultsFromForm },
   },
 };
 

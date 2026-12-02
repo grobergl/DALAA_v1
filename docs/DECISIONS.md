@@ -51,6 +51,7 @@ Still-open questions are in *Open*, after the list.
 | D-047 | DALAA is an LTI 1.3 tool inside Canvas, and nothing else | current |
 | D-048 | Study Chat modes say what the student does; Defend becomes its own tool | current |
 | D-049 | Who pays for AI: DALAA credits or the teacher's own OpenRouter key; warn, don't stop | current |
+| D-050 | Setup has sub-tabs; DALAA preferences inside every course; activity defaults per course | current |
 
 ---
 
@@ -859,3 +860,25 @@ Canvas), and the Okta part of D-016. Updates D-015 and D-020.
 - **The staff dashboard is `/admin` in this app, outside Canvas**, behind the
   admin sign-in. Canvas's `account_navigation` is seen only by a school's
   Canvas admins, not DALAA staff; a school-admin view there is a later idea.
+
+### D-050 · Setup has sub-tabs; DALAA preferences inside every course; activity defaults per course
+*2026-12-02, Nathan.*
+- **The Setup tab is a row of sub-tabs, like MakeTheCase's:** Getting started
+  (the checklist) · Class list (moved from `/students`, which redirects) · AI
+  and usage (this course) · Activity defaults · DALAA preferences. Addresses
+  live in `src/courses/setup-paths.ts`.
+- **DALAA preferences holds everything for all a teacher's courses:** how
+  they pay for AI, models (own key), weekly limit, DALAA credit, the Canvas
+  connection, their account. It's in every course because inside Canvas the
+  top-level Settings page can't be reached. `/settings` shows the same
+  component (`src/components/preferences/`), one copy.
+- **Activity defaults:** what every new activity in a course starts with,
+  stored per tool in `courses.activity_defaults` (`{"study-chat": {...}}`).
+  The chassis stores a tool's part; the tool reads it and registers its form
+  (`screens.ts` `defaults`). Study Chat's: length (sets the message limit),
+  time limit, finishing early, how students answer, showing progress, the
+  AI's helpfulness, grading strictness. Each starts as "DALAA's usual" (unset).
+  Defaults apply only when a chat is created; existing chats never change,
+  and a choice the teacher makes for one chat (its length, the progress
+  switch) wins. Points still follow the rubric; not a default.
+

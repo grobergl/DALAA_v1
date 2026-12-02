@@ -228,7 +228,7 @@ export async function setDailyAlertUsd(db: Db, actor: Actor, amount: number | nu
   requireAdmin(actor);
   if (amount !== null && (!Number.isFinite(amount) || amount <= 0)) throw new Error("Enter an amount above $0, or leave it empty");
   await db.query(
-    `insert into app_settings (key, value, updated_by) values ('daily_alert_usd', $1::jsonb, $2)
+    `insert into app_settings (key, value, updated_by) values ('daily_alert_usd', $1::text::jsonb, $2)
      on conflict (key) do update set value = excluded.value, updated_by = excluded.updated_by, updated_at = now()`,
     [JSON.stringify(amount), actor.userId],
   );

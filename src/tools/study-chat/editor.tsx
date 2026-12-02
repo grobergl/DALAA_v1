@@ -10,7 +10,18 @@ import { cardOf, type CardKey, FIELDS, fieldId, shownCards } from "./fields";
 import { PickerField } from "./forms";
 import { MODES } from "./modes";
 import { applyParts, isEmpty, partTitle, PARTS, STEP_PARTS, type PartKey } from "./parts";
-import { ANSWER_WITH, ANSWER_WITH_LABELS, rubricPoints, settingHelp, settingTitle, STRICTNESS, type AnswerWith, type StudyChatSettings } from "./schema";
+import {
+  ANSWER_WITH,
+  ANSWER_WITH_LABELS,
+  HELPFULNESS_LABELS,
+  rubricPoints,
+  settingHelp,
+  settingTitle,
+  STRICTNESS,
+  STRICTNESS_LABELS,
+  type AnswerWith,
+  type StudyChatSettings,
+} from "./schema";
 import { OptionTable } from "./wizard/option-table";
 import { MINUTES, minutesForTurns } from "./wizard/query";
 import { SETUP_COMING_SOON, STUDENT_SWITCHES_STEP } from "./wizard/setup-cards";
@@ -19,8 +30,6 @@ import { WIZARD_FORM_ID } from "./wizard/steps";
 type S = StudyChatSettings;
 type Item = { label: string; description: string };
 
-const HELPFULNESS = { challenging: "Challenging", balanced: "Balanced", supportive: "Supportive" } as const;
-const STRICTNESS_LABELS = { strict: "Strict", balanced: "Balanced", lenient: "Lenient" } as const;
 
 type EditorState = FormState & { snapshot?: string };
 
@@ -454,7 +463,7 @@ export function StudyChatEditor({
           s.persona.name ? (
             <p>
               <span className="font-medium">{s.persona.name}</span>
-              {s.persona.title && `, ${s.persona.title}`} · {HELPFULNESS[s.persona.helpfulness]}
+              {s.persona.title && `, ${s.persona.title}`} · {HELPFULNESS_LABELS[s.persona.helpfulness]}
             </p>
           ) : (
             <p className="text-muted">Not written yet.</p>
@@ -470,7 +479,7 @@ export function StudyChatEditor({
                   onChange={(e) => change((d) => void (d.persona.helpfulness = e.target.value as S["persona"]["helpfulness"]))}
                   className={`${inputStyles} max-w-60`}
                 >
-                  {Object.entries(HELPFULNESS).map(([value, label]) => (
+                  {Object.entries(HELPFULNESS_LABELS).map(([value, label]) => (
                     <option key={value} value={value}>
                       {label}
                     </option>
