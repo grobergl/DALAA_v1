@@ -24,7 +24,8 @@ grade posting, reporting — and one look and feel. We are not building one app
 that does everything at a mediocre level.
 
 **Audience:** a handful of BYU instructors, pilot Winter 2027. DALAA runs only
-inside Canvas, as an LTI 1.3 tool (D-047); it is not a standalone website.
+inside Canvas, as an LTI 1.3 tool (D-047); outside Canvas there's only a
+public landing page and the DALAA team's sign-in into `/admin` (D-051).
 Scope: `docs/ROADMAP.md` (done · now · next for BYU · later); build what's
 "now" and "next" unless told otherwise.
 
