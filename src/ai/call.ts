@@ -62,9 +62,14 @@ type LedgerRow = {
  */
 async function record(db: Db, ctx: AiCallContext, row: LedgerRow): Promise<void> {
   try {
+    // The payer is the teacher who pays for the course's AI (D-049); a call
+    // with no course (a script) has none. Every call goes through DALAA's
+    // gateway for now, so a paid-for call is billed to DALAA credits.
     await db.query(
-      `insert into ai_calls (purpose, model, user_id, course_id, ok, input_tokens, output_tokens, cost_usd, generation_id)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+      `insert into ai_calls (purpose, model, user_id, course_id, ok, input_tokens, output_tokens, cost_usd, generation_id,
+                             payer_id, billed_to)
+       select $1, $2, $3, $4::uuid, $5, $6, $7, $8, $9, p.payer_id, case when p.payer_id is null then null else 'dalaa' end
+       from (select (select coalesce(ai_payer_id, created_by) from courses where id = $4::uuid) as payer_id) p`,
       [
         ctx.purpose,
         row.model,

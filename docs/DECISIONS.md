@@ -50,6 +50,7 @@ Still-open questions are in *Open*, after the list.
 | D-046 | One Gradebook: every grade, its Canvas state, and disputes, on one page | current |
 | D-047 | DALAA is an LTI 1.3 tool inside Canvas, and nothing else | current |
 | D-048 | Study Chat modes say what the student does; Defend becomes its own tool | current |
+| D-049 | Who pays for AI: DALAA credits or the teacher's own OpenRouter key; warn, don't stop | current |
 
 ---
 
@@ -832,3 +833,29 @@ Canvas), and the Okta part of D-016. Updates D-015 and D-020.
   each student understands and can explain their own work. Picking a past
   Canvas submission is part of that build; it needs the teacher's Canvas
   connection (OAuth, D-047) to read submissions.
+
+### D-049 · Who pays for AI: DALAA credits or the teacher's own OpenRouter key; warn, don't stop
+*2026-12-01, Nathan. Builds the "future build" line of D-047.*
+- **The teacher pays, for all their courses.** A course bills the teacher who
+  created it (`courses.created_by`) unless another of its teachers takes it
+  over (`courses.ai_payer_id`). Every `ai_calls` row records who paid
+  (`payer_id`) and how (`billed_to`).
+- **Two ways to pay,** chosen on a skippable first-launch step and on the
+  Setup tab: **DALAA credits**, or **their own OpenRouter key** (stored
+  encrypted, shown as its last 4 characters). If their key fails, the call
+  falls back to DALAA credits and the teacher is told.
+- **Credits are granted by DALAA staff by hand** in `/admin`, each grant
+  logged (`credit_grants`, append-only). No card payments yet, no free
+  starting credit, no markup: a call costs what the AI charged. The balance
+  is never stored; it's grants minus the cost of DALAA-paid calls, and a call
+  with an unknown cost is counted, never taken as free.
+- **Nothing stops at zero or at the cap; DALAA warns.** Limits: messages per
+  student per day per course (default 150, the teacher can change it), an
+  optional weekly dollar cap per teacher (Monday 00:00 America/Denver) with a
+  warning percentage, and a site-wide daily alert for staff. Staff can pause
+  a teacher by hand; a pause is the only thing that stops calls.
+- **Models:** teachers on their own key may pick the chat and grading
+  models; everyone else uses DALAA's (`CHAT_MODEL`, `GRADER_MODEL`).
+- **The staff dashboard is `/admin` in this app, outside Canvas**, behind the
+  admin sign-in. Canvas's `account_navigation` is seen only by a school's
+  Canvas admins, not DALAA staff; a school-admin view there is a later idea.
