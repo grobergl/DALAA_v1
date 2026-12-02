@@ -115,3 +115,11 @@ export function feedbackReadableBy(actor: Actor): Scope {
 export function feedbackSentBy(actor: Actor, alias = "f"): Scope {
   return { text: `${checkAlias(alias)}.user_id = $1`, values: [actor.userId] };
 }
+
+/**
+ * DALAA staff's view across every teacher and course (/admin, D-049): all of
+ * it for an admin, nothing for anyone else. Teachers' own pages never use it.
+ */
+export function everythingForAdmin(actor: Actor): Scope {
+  return actor.isAdmin ? MATCH_ALL : MATCH_NOTHING;
+}

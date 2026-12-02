@@ -8,6 +8,7 @@ import { testDb } from "@/test/db";
 import type { Actor } from "@/db/scope";
 import type { Db } from "@/db/types";
 import { dictate, DICTATION_REFUSED, finishChat, MAX_DICTATION_BYTES, readChat, sendTurn, type ChatModels, type SendResult } from "./chat";
+import { AI_PAUSED } from "./student-messages";
 import { STUDY_CHAT } from "./create";
 import type { StudyChatSettings } from "./schema";
 import { answering, draft, mirrorMaterials } from "./test-fixtures";
@@ -266,6 +267,14 @@ describe("a student's Study Chat", () => {
     await db.query("update activities set status = 'draft'");
     expect(await send("Hi")).toEqual(refused);
     expect(await readChat(db, student, activity)).toBeNull();
+    expect(models.reply.doStreamCalls).toHaveLength(0);
+  });
+
+  it("while staff have paused the teacher's AI, says so without starting a turn or calling the model (D-049)", async () => {
+    const [{ created_by }] = await db.query<{ created_by: string }>("select created_by from courses where id = $1", [course]);
+    await db.query("insert into ai_accounts (user_id, paused_at, pause_reason) values ($1, now(), 'Runaway use')", [created_by]);
+    expect(await send("Hi")).toEqual({ kind: "refused", reason: AI_PAUSED });
+    expect(await turns()).toEqual([]);
     expect(models.reply.doStreamCalls).toHaveLength(0);
   });
 

@@ -200,3 +200,20 @@ export function purposeLabel(purpose: string): string {
   if (purpose.startsWith("insights") || purpose === "grade.note") return "Insights and notes";
   return "Other";
 }
+
+/** Thrown instead of calling a model while staff have paused the course's payer. */
+export class AiPausedError extends Error {
+  constructor() {
+    super("AI is paused for this course");
+  }
+}
+
+/** Whether staff have paused the teacher who pays for this course. */
+export async function aiPaused(db: Db, courseId: string): Promise<boolean> {
+  const [row] = await db.query<{ paused: boolean }>(
+    `select exists (select 1 from courses c join ai_accounts a on a.user_id = coalesce(c.ai_payer_id, c.created_by)
+                     where c.id = $1 and a.paused_at is not null) as paused`,
+    [courseId],
+  );
+  return row.paused;
+}

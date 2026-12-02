@@ -13,12 +13,13 @@ import type { LanguageModel, TranscriptionModel } from "ai";
 import { z } from "zod";
 import { completeAttempt, getAttempt, getTakenActivity, startAttempt, type Attempt, type TakenActivity } from "@/attempts/store";
 import { getStudentWork, saveStudentWork, type SaveWorkResult, type StudentWork, type WorkInput } from "@/attempts/work";
+import { AiPausedError, aiPaused } from "@/ai/billing";
 import { generateStructured, streamReply, transcribeSpeech, type AiCallContext } from "@/ai/call";
 import { activityGuides } from "@/content/guide";
 import type { Actor } from "@/db/scope";
 import type { Db } from "@/db/types";
 import { STUDY_CHAT } from "./create";
-import { ADD_WORK_FIRST, ENDED, REPLY_FAILED } from "./student-messages";
+import { ADD_WORK_FIRST, AI_PAUSED, ENDED, REPLY_FAILED } from "./student-messages";
 import { CHECK_TIMEOUT_MS, REPLY_LIMITS, studentProgress, trackProgress } from "./progress";
 import { chatMessages, chatSystemPrompt, type Exchange } from "./prompt";
 import { StudyChatSettings } from "./schema";
@@ -202,6 +203,9 @@ export async function sendTurn(
     return { kind: "refused", reason: ENDED.turns };
   }
 
+  // Staff's pause (D-049): say so before the message becomes a turn.
+  if (await aiPaused(db, chat.activity.courseId)) return { kind: "refused", reason: AI_PAUSED };
+
   // `on conflict do nothing` also covers chat_turns_one_pending: another
   // message from this student is still waiting for its reply.
   const [claimed] = existing
@@ -238,7 +242,7 @@ export async function sendTurn(
     } catch (error) {
       console.error("chat.reply failed:", error instanceof Error ? error.message : error);
       await db.query("update chat_turns set status = 'failed' where id = $1 and status = 'pending'", [claimed.id]);
-      return { ok: false, reason: REPLY_FAILED };
+      return { ok: false, reason: error instanceof AiPausedError ? AI_PAUSED : REPLY_FAILED };
     }
   })();
   return { kind: "stream", textStream: stream.textStream, done };

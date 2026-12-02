@@ -52,9 +52,12 @@ export default async function SettingsPage() {
           <CanvasStatus connection={canvas} />
         </Section>
         {actor.isAdmin && (
-          <Section title="Feedback reports">
-            <p className="text-muted">What people sent with the Feedback button, with a picture of the page.</p>
-            <div>
+          <Section title="DALAA admin">
+            <p className="text-muted">
+              AI spend and credit across every teacher and course, and what people sent with the Feedback button.
+            </p>
+            <div className="flex flex-wrap gap-3">
+              <ButtonLink href="/admin" variant="secondary">Open the admin dashboard</ButtonLink>
               <ButtonLink href="/settings/feedback" variant="secondary">See feedback reports</ButtonLink>
             </div>
           </Section>

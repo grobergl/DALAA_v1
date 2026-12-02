@@ -19,6 +19,7 @@ import {
 } from "ai";
 import type { z } from "zod";
 import type { Db } from "@/db/types";
+import { AiPausedError, aiPaused } from "./billing";
 
 /** Who a call was for, so the ledger can be read per course and per student. */
 export type AiCallContext = {
@@ -109,6 +110,11 @@ function ledger(db: Db, ctx: AiCallContext) {
   };
 }
 
+/** Staff's pause (D-049) is the one thing that stops a call; it throws before any model is asked. */
+async function refuseIfPaused(db: Db, ctx: AiCallContext): Promise<void> {
+  if (ctx.courseId && (await aiPaused(db, ctx.courseId))) throw new AiPausedError();
+}
+
 /** A whole text reply at once. */
 export async function generateReply(
   db: Db,
@@ -116,6 +122,7 @@ export async function generateReply(
   ctx: AiCallContext,
   prompt: Prompt,
 ): Promise<string> {
+  await refuseIfPaused(db, ctx);
   const { callbacks, settled } = ledger(db, ctx);
   try {
     const result = await generateText({ model, ...prompt, ...callbacks });
@@ -195,6 +202,7 @@ export function streamReply(db: Db, model: LanguageModel, ctx: AiCallContext, pr
 
   const done = (async () => {
     try {
+      await refuseIfPaused(db, ctx);
       for (let tries = 0; ; tries++) {
         const { text, failure } = await once();
         if (failure === undefined) return text;
@@ -220,6 +228,7 @@ export async function generateStructured<S extends z.ZodType>(
   schema: S,
   prompt: Prompt,
 ): Promise<z.infer<S>> {
+  await refuseIfPaused(db, ctx);
   const { callbacks, settled } = ledger(db, ctx);
   try {
     const result = await generateText({ model, ...prompt, output: Output.object({ schema }), ...callbacks });
@@ -240,6 +249,7 @@ export async function transcribeSpeech(
   audio: Uint8Array,
   abortSignal?: AbortSignal,
 ): Promise<string> {
+  await refuseIfPaused(db, ctx);
   const modelId = typeof model === "string" ? model : model.modelId;
   try {
     const result = await transcribe({ model, audio, abortSignal, maxRetries: 1 });
