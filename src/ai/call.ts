@@ -36,12 +36,15 @@ export type AiCallContext = {
 type Prompt = { system?: string; abortSignal?: AbortSignal; reasoning?: "low" | "medium" | "high" } & ({ prompt: string } | { messages: ModelMessage[] });
 
 /**
- * The AI Gateway reports what it charged as `providerMetadata.gateway.cost`
- * (a decimal string). Anything else, or nothing, is an unknown cost: NULL.
+ * What a call cost, as a decimal string: the AI Gateway reports it as
+ * `providerMetadata.gateway.cost` (a decimal string), OpenRouter (a teacher's
+ * own key, D-049) as `providerMetadata.openrouter.usage.cost` (a number).
+ * Anything else, or nothing, is an unknown cost: NULL.
  */
 export function gatewayCost(providerMetadata: unknown): string | null {
-  const cost = (providerMetadata as { gateway?: { cost?: unknown } } | undefined)?.gateway?.cost;
-  const text = typeof cost === "number" ? String(cost) : cost;
+  const meta = providerMetadata as { gateway?: { cost?: unknown }; openrouter?: { usage?: { cost?: unknown } } } | undefined;
+  const cost = meta?.gateway?.cost ?? meta?.openrouter?.usage?.cost;
+  const text = typeof cost === "number" && Number.isFinite(cost) && cost >= 0 ? cost.toFixed(9).replace(/\.?0+$/, "") : cost;
   return typeof text === "string" && /^\d+(\.\d+)?$/.test(text) ? text : null;
 }
 
@@ -50,26 +53,39 @@ function generationId(providerMetadata: unknown): string | null {
   return typeof id === "string" && id !== "" ? id : null;
 }
 
+/** OpenRouter answered on the teacher's own key; anything else is DALAA's gateway, paid from DALAA credit. */
+const billedTo = (providerMetadata: unknown): "dalaa" | "own_key" =>
+  (providerMetadata as { openrouter?: unknown } | undefined)?.openrouter ? "own_key" : "dalaa";
+
+/** The teacher's model that OpenRouter refused, when DALAA's answered instead (src/ai/openrouter.ts). */
+const fellBackFrom = (providerMetadata: unknown): string | null => {
+  const from = (providerMetadata as { dalaa?: { fellBackFrom?: unknown } } | undefined)?.dalaa?.fellBackFrom;
+  return typeof from === "string" ? from : null;
+};
+
 type LedgerRow = {
   model: string;
   ok: boolean;
   usage?: LanguageModelUsage;
   providerMetadata?: unknown;
+  billedTo?: "dalaa" | "own_key";
 };
 
 /**
- * Writes one ledger row. A ledger failure is logged, not thrown: it must not
- * cost the student their turn.
+ * Writes one ledger row (two when a teacher's key was refused and DALAA's
+ * model answered: the refused call, then the answer). A ledger failure is
+ * logged, not thrown: it must not cost the student their turn.
  */
 async function record(db: Db, ctx: AiCallContext, row: LedgerRow): Promise<void> {
+  const refused = fellBackFrom(row.providerMetadata);
+  if (refused) await record(db, ctx, { model: refused, ok: false, billedTo: "own_key" });
   try {
     // The payer is the teacher who pays for the course's AI (D-049); a call
-    // with no course (a script) has none. Every call goes through DALAA's
-    // gateway for now, so a paid-for call is billed to DALAA credits.
+    // with no course (a script) has none.
     await db.query(
       `insert into ai_calls (purpose, model, user_id, course_id, ok, input_tokens, output_tokens, cost_usd, generation_id,
                              payer_id, billed_to)
-       select $1, $2, $3, $4::uuid, $5, $6, $7, $8, $9, p.payer_id, case when p.payer_id is null then null else 'dalaa' end
+       select $1, $2, $3, $4::uuid, $5, $6, $7, $8, $9, p.payer_id, case when p.payer_id is null then null else $10 end
        from (select (select coalesce(ai_payer_id, created_by) from courses where id = $4::uuid) as payer_id) p`,
       [
         ctx.purpose,
@@ -81,6 +97,7 @@ async function record(db: Db, ctx: AiCallContext, row: LedgerRow): Promise<void>
         row.usage?.outputTokens ?? null,
         gatewayCost(row.providerMetadata),
         generationId(row.providerMetadata),
+        row.billedTo ?? billedTo(row.providerMetadata),
       ],
     );
   } catch (error) {
@@ -98,7 +115,9 @@ function ledger(db: Db, ctx: AiCallContext) {
   return {
     callbacks: {
       onLanguageModelCallEnd: (e: { modelId: string; usage: LanguageModelUsage; providerMetadata?: unknown }) => {
-        writes.push(record(db, ctx, { model: e.modelId, ok: true, usage: e.usage, providerMetadata: e.providerMetadata }));
+        const answeredBy = (e.providerMetadata as { dalaa?: { answeredBy?: unknown } } | undefined)?.dalaa?.answeredBy;
+        const model = typeof answeredBy === "string" ? answeredBy : e.modelId;
+        writes.push(record(db, ctx, { model, ok: true, usage: e.usage, providerMetadata: e.providerMetadata }));
       },
       onStepError: (e: { modelId: string }) => {
         writes.push(record(db, ctx, { model: e.modelId, ok: false }));

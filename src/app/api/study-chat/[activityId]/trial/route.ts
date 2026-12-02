@@ -1,4 +1,4 @@
-import { chatModel, graderModel } from "@/ai/models";
+import { aiForActivity } from "@/ai/models";
 import { currentActor } from "@/auth/current";
 import { db } from "@/db/client";
 import { runTrial, trialEnding, TRIAL_LEVELS, type TrialLevel } from "@/tools/study-chat/trial";
@@ -22,8 +22,8 @@ export async function POST(request: Request, ctx: RouteContext<"/api/study-chat/
     return Response.json({ reason: "Pick a struggling or a strong student." }, { status: 400 });
   }
 
-  const chat = chatModel();
-  const models = { student: chat, reply: chat, check: chat, grader: graderModel() };
+  const { chat, grader } = await aiForActivity(db(), activityId);
+  const models = { student: chat, reply: chat, check: chat, grader };
   return trialResponse(
     (onStep) => runTrial(db(), models, actor, activityId, level as TrialLevel, { onStep, signal: request.signal }),
     trialEnding,

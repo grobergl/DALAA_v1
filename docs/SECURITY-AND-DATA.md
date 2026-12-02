@@ -57,7 +57,8 @@ NRPS memberships (`src/lti/config.ts`).
 | Student work | `attempts`, `chat_turns`, `attempt_work`, `chat_touchpoints`, `chat_positions` | The full conversation, and any work the student added |
 | Grades | `results`, `disputes`, `grade_pushes`, `grade_push_lines` | AI grade with evidence, teacher changes and reasons, disputes, every send to Canvas |
 | Class analysis | `class_briefs` | AI summary of a class's conversations, made only when a teacher asks |
-| AI usage | `ai_calls` | One row per AI call: purpose, model, tokens, cost, who and which course. Never the text |
+| AI usage | `ai_calls` | One row per AI call: purpose, model, tokens, cost, who, which course, which teacher paid and how. Never the text |
+| AI billing | `ai_accounts`, `credit_grants`, `app_settings` | How each teacher pays (D-049), their OpenRouter key encrypted (below), weekly limit, staff pauses; credit staff granted, with who and why |
 | Canvas tokens | `canvas_connections` | A teacher's OAuth token, encrypted (below) |
 | LTI plumbing | `lti_platforms`, `lti_deployments`, `lti_users`, `lti_launch_states`, `lti_login_codes`, `lti_deep_link_requests` | One-use and short-lived where possible |
 | Feedback reports | `feedback_reports`, `feedback_fixes` | Text, page address, a screenshot, recent browser errors. **A screenshot can show student work** (below) |
@@ -75,6 +76,7 @@ pool (`src/db/client.ts`).
 | Service | What it gets | Today |
 |---|---|---|
 | **Hosting:** Vercel (app), Supabase (Postgres) | Everything above | US regions. Moving to a BYU server is planned (D-015, D-047) |
+| **AI, teacher's own key:** OpenRouter → the model provider | The same as the row below, for teachers who chose to pay with their own OpenRouter key (D-049). If OpenRouter refuses, the call goes through DALAA's gateway instead | Only for those teachers' courses |
 | **AI:** Vercel AI Gateway → the model provider | The activity's instructions and materials, the student's messages, the AI's replies; for grading, the whole conversation and rubric | Models are set by `CHAT_MODEL` and `GRADER_MODEL` (`src/ai/models.ts`). **Students' names never go to the model:** no chat, grading or analysis prompt includes them, and class analysis labels students S1, S2… |
 | **AI dictation** (when a student speaks a message) | The audio clip | Transcribed, then discarded. Only the text is kept |
 | **Canvas** | Scores, through AGS, only when the teacher presses Send | Also the assignment DALAA creates, when the teacher presses Assign |
@@ -92,12 +94,13 @@ pool (`src/db/client.ts`).
 |---|---|---|
 | `SESSION_SECRET` | Environment | Signs session cookies |
 | `LTI_PRIVATE_KEY` | Environment | DALAA's RSA key: signs deep-link answers and service-token requests. Public half at `/api/lti/jwks` |
-| `CANVAS_TOKEN_KEY` | Environment | AES-256-GCM key for teachers' Canvas tokens (`src/canvas/vault.ts`). Never stored with the data it protects |
+| `CANVAS_TOKEN_KEY` | Environment | AES-256-GCM key for teachers' Canvas tokens (`src/canvas/vault.ts`). Teachers' OpenRouter keys are sealed with a separate key derived from it (HKDF). Never stored with the data it protects |
 | `CANVAS_OAUTH_CLIENT_SECRET`, AI and database credentials | Environment | — |
 
-**Never logged:** Canvas tokens, headers, request or response bodies, LTI
-tokens and assertions. The UI shows a Canvas token's last four characters at
-most. No secret is in the repository or its history (checked 2026-11-30).
+**Never logged:** Canvas tokens, OpenRouter keys, headers, request or
+response bodies, LTI tokens and assertions. The UI shows a Canvas token's or
+an OpenRouter key's last four characters at most, and an OpenRouter key is
+checked with OpenRouter before it's kept. No secret is in the repository or its history (checked 2026-11-30).
 
 ## LTI security checks
 

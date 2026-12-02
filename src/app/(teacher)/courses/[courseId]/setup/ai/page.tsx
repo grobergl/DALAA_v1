@@ -10,7 +10,10 @@ import { Button, inputStyles } from "@/components/ui";
 import { loadTaughtCourse } from "@/courses/load";
 import { db } from "@/db/client";
 import { Bar, Panel, StatTile, share } from "@/results/insights-charts";
-import { dailyLimitAction, payForCourseAction, weeklyCapAction } from "./actions";
+import { defaultModels } from "@/ai/models";
+import { listModels } from "@/ai/openrouter";
+import { dailyLimitAction, ownModelsAction, payForCourseAction, weeklyCapAction } from "./actions";
+import { ModelPicks, PayChoice } from "./pay-choice";
 
 export const metadata: Metadata = { title: "AI and costs" };
 
@@ -43,6 +46,9 @@ export default async function AiCostsPage({ params, searchParams }: PageProps<"/
       </header>
       {sp.saved === "limit" && <p role="status" className="rounded-panel bg-accent-soft px-4 py-2">Weekly limit saved.</p>}
       {sp.saved === "daily" && <p role="status" className="rounded-panel bg-accent-soft px-4 py-2">Daily message limit saved.</p>}
+      {sp.saved === "key" && <p role="status" className="rounded-panel bg-accent-soft px-4 py-2">Your OpenRouter key works. Your courses&apos; AI now runs on it.</p>}
+      {sp.saved === "dalaa" && <p role="status" className="rounded-panel bg-accent-soft px-4 py-2">You&apos;re on DALAA credits; your key is forgotten.</p>}
+      {sp.saved === "models" && <p role="status" className="rounded-panel bg-accent-soft px-4 py-2">Models saved.</p>}
       {sp.saved === "payer" && <p role="status" className="rounded-panel bg-accent-soft px-4 py-2">You now pay for this course&apos;s AI.</p>}
       {typeof sp.error === "string" && <p role="alert" className="rounded-panel bg-danger-soft px-4 py-2 text-danger">{sp.error}</p>}
 
@@ -73,23 +79,26 @@ export default async function AiCostsPage({ params, searchParams }: PageProps<"/
 
       {c.payer.mine && (
         <Panel title="How you pay" note="Applies to all your courses.">
-          <p>
-            <b>DALAA credits.</b> The DALAA team adds credit to your account; each AI call takes what it cost, with nothing added
-            on. To add credit, ask the DALAA team; the Feedback button reaches them.
-          </p>
+          <PayChoice courseId={course.id} account={account} balance={usd(credit.usd)} />
+          {account.billing === "own_key" && (
+            <ModelPicks courseId={course.id} account={account} models={await listModels()} defaults={defaultModels()} action={ownModelsAction} />
+          )}
           {c.grants.length > 0 && (
-            <ul className="flex flex-col divide-y divide-border text-sm">
-              {c.grants.map((g, i) => (
-                <li key={i} className="flex flex-wrap justify-between gap-x-4 py-1.5">
-                  <span>
-                    <b className="tabular-nums">{usd(g.amountUsd)}</b> · {g.reason}
-                  </span>
-                  <span className="text-muted">
-                    <LocalTime value={g.at} style="date" />
-                  </span>
-                </li>
-              ))}
-            </ul>
+            <div className="flex flex-col gap-1">
+              <h4 className="text-sm font-bold">Credit added</h4>
+              <ul className="flex flex-col divide-y divide-border text-sm">
+                {c.grants.map((g, i) => (
+                  <li key={i} className="flex flex-wrap justify-between gap-x-4 py-1.5">
+                    <span>
+                      <b className="tabular-nums">{usd(g.amountUsd)}</b> · {g.reason}
+                    </span>
+                    <span className="text-muted">
+                      <LocalTime value={g.at} style="date" />
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
           )}
         </Panel>
       )}

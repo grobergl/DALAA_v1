@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { addActivityGuide, removeActivityGuide, setActivityMaterials } from "@/activities/materials";
-import { chatModel, graderModel } from "@/ai/models";
+import { aiFor } from "@/ai/models";
 import { requireActor } from "@/auth/current";
 import { clientFor } from "@/canvas/connection";
 import { VaultError } from "@/canvas/vault";
@@ -159,7 +159,7 @@ export async function goalForTypeAction(
   if (!materials.ok) return null;
   const asked = tweak ? { current: tweak.current.slice(0, MAX_GOAL_CHARS), instruction: tweak.instruction.slice(0, 500) } : undefined;
   // The quick model: a teacher is waiting on it, and it's one or two sentences (feedback a1fc461e).
-  return suggestGoalFor(db(), chatModel(), { userId: actor.userId, courseId }, materials, slug, asked);
+  return suggestGoalFor(db(), (await aiFor(db(), courseId)).chat, { userId: actor.userId, courseId }, materials, slug, asked);
 }
 
 /** Step 2's Next: saves the chat with its kind and goal, no AI draft, and opens step 3 for the teacher to write. */
@@ -204,7 +204,8 @@ export async function assistAction(activityId: string, settings: string, parts: 
   const keys = [...new Set(parts.filter(isPartKey))];
   const { readings, guides } = await activityMaterials(db(), activity.id);
   const oneBox = keys.length === 1 && !isListPart(keys[0]);
-  return assistParts(db(), oneBox ? chatModel() : graderModel(), { userId: actor.userId, courseId: activity.courseId }, {
+  const ai = await aiFor(db(), activity.courseId);
+  return assistParts(db(), oneBox ? ai.chat : ai.grader, { userId: actor.userId, courseId: activity.courseId }, {
     readings,
     guides,
     settings: parsed.data,
@@ -223,7 +224,7 @@ export async function draftAction(_prev: FormState, form: FormData): Promise<For
   const mode = choice === "suggest" || (MODE_SLUGS as readonly string[]).includes(choice) ? (choice as ModeSlug | "suggest") : null;
   if (!mode) return { error: "Pick a kind of chat, or let DALAA suggest one." };
 
-  const created = await createStudyChat(db(), graderModel(), actor, courseId, {
+  const created = await createStudyChat(db(), (await aiFor(db(), courseId)).grader, actor, courseId, {
     contentIds: [String(form.get("contentId") ?? "")],
     guideIds: form.get("guideId") ? [String(form.get("guideId"))] : [],
     mode,

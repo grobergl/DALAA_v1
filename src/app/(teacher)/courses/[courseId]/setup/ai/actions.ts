@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireActor } from "@/auth/current";
 import { payForCourse, setDailyMessageLimit, setWeeklyCap } from "@/ai/costs";
+import { recheckKey, saveOwnKey, setOwnModels, switchToDalaaCredits } from "@/ai/own-key";
 import { db } from "@/db/client";
 
 const page = (courseId: string) => `/courses/${courseId}/setup/ai`;
@@ -44,4 +45,48 @@ export async function dailyLimitAction(form: FormData): Promise<void> {
     error = e instanceof Error ? e.message : "That didn't save";
   }
   redirect(`${page(courseId)}?${error ? `error=${encodeURIComponent(error)}` : "saved=daily"}`);
+}
+
+const back = (courseId: string, q: string): never => {
+  revalidatePath(`/courses/${courseId}`, "layout");
+  redirect(`${page(courseId)}?${q}`);
+};
+const failed = (e: unknown) => `error=${encodeURIComponent(e instanceof Error ? e.message : "That didn't save")}`;
+
+/** "Use my own OpenRouter key": checked with OpenRouter, then kept (D-049). */
+export async function saveKeyAction(form: FormData): Promise<void> {
+  const actor = await requireActor();
+  const courseId = String(form.get("courseId"));
+  const check = await saveOwnKey(db(), actor, String(form.get("key") ?? ""));
+  back(courseId, check.ok ? "saved=key" : `error=${encodeURIComponent(check.reason)}`);
+}
+
+/** Back to DALAA credits; the saved key is forgotten. */
+export async function useDalaaAction(form: FormData): Promise<void> {
+  const actor = await requireActor();
+  const courseId = String(form.get("courseId"));
+  await switchToDalaaCredits(db(), actor);
+  back(courseId, "saved=dalaa");
+}
+
+/** "Check again" after fixing a key that failed. */
+export async function recheckKeyAction(form: FormData): Promise<void> {
+  const actor = await requireActor();
+  const courseId = String(form.get("courseId"));
+  const check = await recheckKey(db(), actor);
+  back(courseId, check.ok ? "saved=key" : `error=${encodeURIComponent(check.reason)}`);
+}
+
+/** The chat and grading models a teacher on their own key picked ("" = DALAA's choice). */
+export async function ownModelsAction(form: FormData): Promise<void> {
+  const actor = await requireActor();
+  const courseId = String(form.get("courseId"));
+  const pick = (name: string) => String(form.get(name) ?? "").trim() || null;
+  let q = "saved=models";
+  try {
+    await setOwnModels(db(), actor, pick("chat"), pick("grader"));
+  } catch (e) {
+    q = failed(e);
+  }
+  back(courseId, q);
 }
