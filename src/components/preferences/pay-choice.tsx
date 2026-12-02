@@ -1,21 +1,29 @@
 import type { AiAccount } from "@/ai/billing";
 import type { OpenRouterModel } from "@/ai/openrouter";
 import { Button, inputStyles } from "@/components/ui";
-import { recheckKeyAction, saveKeyAction, useDalaaAction } from "./actions";
+import { ownModelsAction, recheckKeyAction, saveKeyAction, useDalaaAction } from "./actions";
 
-/**
- * How the teacher pays for AI (D-049), on AI and costs and on the first-launch
- * step: DALAA credits, or their own OpenRouter key. The key goes from this
- * form to the server and is never shown again, only its last 4 characters.
- */
-export function PayChoice({ courseId, account, balance, welcome = false }: { courseId: string; account: AiAccount; balance: string; welcome?: boolean }) {
-  const own = account.billing === "own_key";
-  const hidden = (
+/** Where a form comes back to, and (first-launch step) where to go once chosen. */
+export type FormPlace = { returnTo: string; then?: string };
+
+export function PlaceFields({ place }: { place: FormPlace }) {
+  return (
     <>
-      <input type="hidden" name="courseId" value={courseId} />
-      {welcome && <input type="hidden" name="welcome" value="1" />}
+      <input type="hidden" name="returnTo" value={place.returnTo} />
+      {place.then && <input type="hidden" name="then" value={place.then} />}
     </>
   );
+}
+
+/**
+ * How the teacher pays for AI (D-049), in DALAA preferences (a course's Setup,
+ * and /settings) and on the first-launch step: DALAA credits, or their own OpenRouter key. The key goes from this
+ * form to the server and is never shown again, only its last 4 characters.
+ */
+export function PayChoice({ place, account, balance }: { place: FormPlace; account: AiAccount; balance: string }) {
+  const own = account.billing === "own_key";
+  const welcome = place.then !== undefined;
+  const hidden = <PlaceFields place={place} />;
   const keyForm = (
     <form action={saveKeyAction} className="flex flex-col gap-2">
       {hidden}
@@ -63,7 +71,7 @@ export function PayChoice({ courseId, account, balance, welcome = false }: { cou
         )}
         {own && account.keyStatus === "failed" && (
           <form action={recheckKeyAction}>
-            <input type="hidden" name="courseId" value={courseId} />
+            {hidden}
             <Button variant="secondary">I fixed it; check again</Button>
           </form>
         )}
@@ -78,17 +86,15 @@ const price = (m: OpenRouterModel) =>
 
 /** The models a teacher on their own key picks, from OpenRouter's list with prices. */
 export function ModelPicks({
-  courseId,
+  place,
   account,
   models,
   defaults,
-  action,
 }: {
-  courseId: string;
+  place: FormPlace;
   account: AiAccount;
   models: readonly OpenRouterModel[];
   defaults: { chat: string; grader: string };
-  action: (form: FormData) => Promise<void>;
 }) {
   const field = (name: "chat" | "grader", label: string, current: string | null, fallback: string) => (
     <label className="flex min-w-0 flex-col gap-1">
@@ -110,8 +116,8 @@ export function ModelPicks({
     </label>
   );
   return (
-    <form action={action} className="flex flex-col gap-3">
-      <input type="hidden" name="courseId" value={courseId} />
+    <form action={ownModelsAction} className="flex flex-col gap-3">
+      <PlaceFields place={place} />
       <div className="grid gap-3 md:grid-cols-2">
         {field("chat", "Chat model (what students talk to)", account.chatModel, defaults.chat)}
         {field("grader", "Grading and drafting model", account.graderModel, defaults.grader)}

@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useSyncExternalStore } from "react";
 
-export type AiNotice = { id: string; text: string; tone: "warn" | "danger"; dismissible: boolean };
+/** `href`: where the teacher fixes it (DALAA preferences, or the course's AI and usage). */
+export type AiNotice = { id: string; text: string; tone: "warn" | "danger"; dismissible: boolean; href: string };
 
 const KEY = (id: string, week: string) => `dalaa-ai-notice:${id}:${week}`;
 const listeners = new Set<() => void>();
@@ -24,7 +25,7 @@ const hidden = (id: string, week: string) => {
  * pays. Nothing is stopped by them; most can be hidden until next week (or a
  * new browser session). A pause or a broken key can't be hidden.
  */
-export function AiBanner({ notices, week, href }: { notices: readonly AiNotice[]; week: string; href: string }) {
+export function AiBanner({ notices, week }: { notices: readonly AiNotice[]; week: string }) {
   const shown = useSyncExternalStore(
     subscribe,
     () => notices.filter((n) => !n.dismissible || !hidden(n.id, week)).map((n) => n.id).join(","),
@@ -43,8 +44,8 @@ export function AiBanner({ notices, week, href }: { notices: readonly AiNotice[]
           }`}
         >
           <span className="min-w-0 flex-1">{n.text}</span>
-          <Link href={href} className="font-bold whitespace-nowrap underline">
-            AI and costs
+          <Link href={n.href} className="font-bold whitespace-nowrap underline">
+            {n.href.endsWith("/preferences") ? "DALAA preferences" : "AI and usage"}
           </Link>
           {n.dismissible && (
             <button

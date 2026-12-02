@@ -10,10 +10,10 @@ import { syncLtiRoster } from "@/lti/roster";
 function report(courseId: string, result: SyncResult): never {
   // The course header (student count) lives in a shared layout.
   revalidatePath(`/courses/${courseId}`, "layout");
-  if (!result.ok) redirect(`/courses/${courseId}/students?syncerror=${result.reason}`);
+  if (!result.ok) redirect(`/courses/${courseId}/setup/class-list?syncerror=${result.reason}`);
   const q = new URLSearchParams({ synced: "1" });
   for (const key of ["added", "returned", "flagged", "moved"] as const) if (result[key]) q.set(key, String(result[key]));
-  redirect(`/courses/${courseId}/students?${q}`);
+  redirect(`/courses/${courseId}/setup/class-list?${q}`);
 }
 
 /** "Sync with Canvas": the class list from Canvas through LTI (NRPS), no token needed. */

@@ -2,10 +2,10 @@ import { CheckCircle, Circle } from "@phosphor-icons/react/dist/ssr";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { listCourseActivities } from "@/activities/queries";
-import { aiSetupPath, COST_DAYS, courseCosts } from "@/ai/costs";
-import { usd } from "@/ai/usage";
+import { courseCosts } from "@/ai/costs";
 import { AI_ONLY_EXPLAINED } from "@/content/guide-label";
 import { loadTaughtCourse } from "@/courses/load";
+import { setupPath } from "@/courses/setup-paths";
 import { db } from "@/db/client";
 import { isLtiCourse } from "@/lti/roster";
 import { activityListPath, LIVE_TOOLS, newActivityPath } from "@/tools/catalog";
@@ -19,7 +19,6 @@ export const metadata: Metadata = { title: "Course setup" };
  */
 export default async function SetupTabPage({ params }: PageProps<"/courses/[courseId]/setup">) {
   const { actor, course } = await loadTaughtCourse((await params).courseId);
-  const base = `/courses/${course.id}`;
   const [activities, fromLti, costs] = await Promise.all([
     listCourseActivities(db(), actor, course.id),
     isLtiCourse(db(), course.id),
@@ -41,7 +40,7 @@ export default async function SetupTabPage({ params }: PageProps<"/courses/[cour
       done: course.students > 0,
       title: "Bring in the class list",
       detail: `${course.students} ${course.students === 1 ? "student" : "students"} on the list.`,
-      link: { href: `${base}/students`, label: "Class list" },
+      link: { href: setupPath(course.id, "class-list"), label: "Class list" },
     },
     {
       done: costs.account.choseAt !== null || !costs.payer.mine,
@@ -53,7 +52,7 @@ export default async function SetupTabPage({ params }: PageProps<"/courses/[cour
             ? "With your own OpenRouter key."
             : "With DALAA credits."
           : "DALAA credits for now; you can use your own OpenRouter key instead.",
-      link: { href: aiSetupPath(course.id), label: "AI and costs" },
+      link: { href: setupPath(course.id, "preferences"), label: "DALAA preferences" },
     },
     {
       done: activities.length > 0,
@@ -117,11 +116,25 @@ export default async function SetupTabPage({ params }: PageProps<"/courses/[cour
             <b>Results</b>: review scores and send them to Canvas.
           </li>
           <li>
-            <b>Setup</b> (this tab): the{" "}
-            <Link href={`${base}/students`} className="text-accent-text hover:underline">
-              class list
-            </Link>
-            {connected ? " and its sync with Canvas" : null}, and setup for this course.
+            <b>Setup</b> (this tab), along the row above:
+            <ul className="mt-1 flex list-[circle] flex-col gap-1 pl-5">
+              <li>
+                <Link href={setupPath(course.id, "class-list")} className="text-accent-text hover:underline">Class list</Link>:
+                your students{connected ? " and the sync with Canvas" : null}.
+              </li>
+              <li>
+                <Link href={setupPath(course.id, "ai")} className="text-accent-text hover:underline">AI and usage</Link>: what
+                this course&apos;s AI costs, and how many messages a student may send each day.
+              </li>
+              <li>
+                <Link href={setupPath(course.id, "defaults")} className="text-accent-text hover:underline">Activity defaults</Link>:
+                what every new activity in this course starts with.
+              </li>
+              <li>
+                <Link href={setupPath(course.id, "preferences")} className="text-accent-text hover:underline">DALAA preferences</Link>:
+                for all your courses: how you pay for AI, your weekly limit, Canvas, your account.
+              </li>
+            </ul>
           </li>
           <li>
             <b>Help</b>: give feedback and see what&apos;s new.
@@ -137,19 +150,6 @@ export default async function SetupTabPage({ params }: PageProps<"/courses/[cour
         </p>
       </section>
 
-      <section className={section}>
-        <h3 className="text-lg font-bold">AI and costs</h3>
-        <p>
-          {costs.payer.mine
-            ? `Your DALAA credit: ${usd(costs.credit.usd)}. This course's AI cost ${usd(costs.course.usd)} in the last ${COST_DAYS} days.`
-            : `${costs.payer.name} pays for this course's AI. It cost ${usd(costs.course.usd)} in the last ${COST_DAYS} days.`}
-        </p>
-        <p>
-          <Link href={`${base}/setup/ai`} className="text-accent-text hover:underline">
-            See AI costs and set a weekly limit
-          </Link>
-        </p>
-      </section>
     </div>
   );
 }

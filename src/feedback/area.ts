@@ -90,8 +90,9 @@ export function feedbackArea(url: string): Place {
       if (sub.startsWith("/attempts")) return place("results", "chat");
       return place("results", "grades");
     }
-    if (rest === "/setup" || rest === "/dalaa") return place("setup", "setup");
-    if (rest.startsWith("/students")) return place("setup", "students");
+    // The class list was /students until 2026-12-02; Setup has sub-tabs since then.
+    if (rest.startsWith("/students") || rest.startsWith("/setup/class-list")) return place("setup", "students");
+    if (rest === "/dalaa" || /^\/setup(\/|$)/.test(rest)) return place("setup", "setup");
     if (rest.startsWith("/canvas") || rest.startsWith("/add-to-canvas")) return place("setup", "canvas");
     if (rest.startsWith("/help")) return place("help", "help");
     return place("other", "other");

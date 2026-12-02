@@ -19,7 +19,7 @@
  *   assignment and remembers its Canvas link.
  */
 
-import { aiSetupPath } from "@/ai/costs";
+import { setupPath } from "@/courses/setup-paths";
 import { studentHomePath, takePath } from "@/attempts/store";
 import { normalizeNetId } from "@/auth/admit";
 import { fillEmail } from "@/courses/students";
@@ -127,7 +127,7 @@ export async function signInFromLaunch(db: Db, claims: LaunchClaims): Promise<Si
     const path =
       role === "instructor"
         ? welcome
-          ? aiSetupPath(courseId, { welcome: true })
+          ? setupPath(courseId, "preferences", { welcome: true })
           : `/courses/${courseId}${activityId ? `/activities/${activityId}` : ""}`
         : activityId
           ? takePath(activityId)

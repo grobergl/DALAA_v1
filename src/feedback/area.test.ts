@@ -37,6 +37,9 @@ describe("feedbackArea", () => {
     expect(at(`${course}/results`)).toBe("results/grades");
     expect(at(`${course}/setup`)).toBe("setup/setup");
     expect(at(`${course}/students`)).toBe("setup/students");
+    expect(at(`${course}/setup/class-list`)).toBe("setup/students");
+    expect(at(`${course}/setup/preferences`)).toBe("setup/setup");
+    expect(at(`${course}/setup/ai`)).toBe("setup/setup");
     expect(at(`${course}/add-to-canvas`)).toBe("setup/canvas");
     expect(at(`${course}/help`)).toBe("help/help");
   });
