@@ -2,7 +2,7 @@ import { CheckCircle, Circle } from "@phosphor-icons/react/dist/ssr";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { listCourseActivities } from "@/activities/queries";
-import { COST_DAYS, courseCosts } from "@/ai/costs";
+import { aiSetupPath, COST_DAYS, courseCosts } from "@/ai/costs";
 import { usd } from "@/ai/usage";
 import { AI_ONLY_EXPLAINED } from "@/content/guide-label";
 import { loadTaughtCourse } from "@/courses/load";
@@ -42,6 +42,18 @@ export default async function SetupTabPage({ params }: PageProps<"/courses/[cour
       title: "Bring in the class list",
       detail: `${course.students} ${course.students === 1 ? "student" : "students"} on the list.`,
       link: { href: `${base}/students`, label: "Class list" },
+    },
+    {
+      done: costs.account.choseAt !== null || !costs.payer.mine,
+      title: "Choose how to pay for AI",
+      detail: !costs.payer.mine
+        ? `${costs.payer.name} pays for this course's AI.`
+        : costs.account.choseAt
+          ? costs.account.billing === "own_key"
+            ? "With your own OpenRouter key."
+            : "With DALAA credits."
+          : "DALAA credits for now; you can use your own OpenRouter key instead.",
+      link: { href: aiSetupPath(course.id), label: "AI and costs" },
     },
     {
       done: activities.length > 0,

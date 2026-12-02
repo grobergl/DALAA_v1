@@ -161,7 +161,8 @@ describe("LTI launch sign-in", () => {
     const members = await db.query("select role, status from course_members where course_id = $1", [course.id]);
     expect(members).toEqual([{ role: "instructor", status: "active" }]);
 
-    expect(await landsOn(res)).toBe(`/courses/${course.id}`);
+    // The first time in from the course menu: the "Set up AI" step (D-049).
+    expect(await landsOn(res)).toBe(`/courses/${course.id}/setup/ai?welcome=1`);
     expect(signedInAs()).toBe(user.id);
     // Staff for that course without the allowlist (D-020), but not admin.
     expect(await loadActor(db, user.id)).toMatchObject({ isStaff: true, isAdmin: false });
@@ -285,5 +286,15 @@ describe("LTI launch sign-in", () => {
     await launch({ context: "ctx-ags", roles: LEARNER, loginId: "ags.renamed", sub: "s-2" });
     expect(await subOf("ags.student")).toEqual([]);
     expect(await subOf("ags.renamed")).toEqual(["s-2"]);
+  });
+  it("shows the \"Set up AI\" step until the teacher chooses or decides later, never when opening an activity", async () => {
+    const first = await launch({ roles: TEACHER, loginId: "fresh@example.edu", context: "ctx-welcome" });
+    const [{ id: userId }] = await db.query<{ id: string }>("select id from users where external_id = 'fresh@example.edu'");
+    const [{ course_id }] = await db.query<{ course_id: string }>("select course_id from course_members where user_id = $1", [userId]);
+    expect(await landsOn(first)).toBe(`/courses/${course_id}/setup/ai?welcome=1`);
+    // Not chosen yet: it shows again.
+    expect(await landsOn(await launch({ roles: TEACHER, loginId: "fresh@example.edu", context: "ctx-welcome" }))).toMatch(/welcome=1$/);
+    await db.query("insert into ai_accounts (user_id, welcomed_at) values ($1, now())", [userId]);
+    expect(await landsOn(await launch({ roles: TEACHER, loginId: "fresh@example.edu", context: "ctx-welcome" }))).toBe(`/courses/${course_id}`);
   });
 });

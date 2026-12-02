@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireActor } from "@/auth/current";
 import { payForCourse, setDailyMessageLimit, setWeeklyCap } from "@/ai/costs";
-import { recheckKey, saveOwnKey, setOwnModels, switchToDalaaCredits } from "@/ai/own-key";
+import { decideLater, recheckKey, saveOwnKey, setOwnModels, switchToDalaaCredits } from "@/ai/own-key";
 import { db } from "@/db/client";
 
 const page = (courseId: string) => `/courses/${courseId}/setup/ai`;
@@ -51,6 +51,10 @@ const back = (courseId: string, q: string): never => {
   revalidatePath(`/courses/${courseId}`, "layout");
   redirect(`${page(courseId)}?${q}`);
 };
+const onToCourse = (courseId: string): never => {
+  revalidatePath(`/courses/${courseId}`, "layout");
+  redirect(`/courses/${courseId}`);
+};
 const failed = (e: unknown) => `error=${encodeURIComponent(e instanceof Error ? e.message : "That didn't save")}`;
 
 /** "Use my own OpenRouter key": checked with OpenRouter, then kept (D-049). */
@@ -58,7 +62,8 @@ export async function saveKeyAction(form: FormData): Promise<void> {
   const actor = await requireActor();
   const courseId = String(form.get("courseId"));
   const check = await saveOwnKey(db(), actor, String(form.get("key") ?? ""));
-  back(courseId, check.ok ? "saved=key" : `error=${encodeURIComponent(check.reason)}`);
+  if (check.ok && form.get("welcome") === "1") onToCourse(courseId);
+  back(courseId, check.ok ? "saved=key" : `error=${encodeURIComponent(check.reason)}${form.get("welcome") === "1" ? "&welcome=1" : ""}`);
 }
 
 /** Back to DALAA credits; the saved key is forgotten. */
@@ -66,7 +71,16 @@ export async function useDalaaAction(form: FormData): Promise<void> {
   const actor = await requireActor();
   const courseId = String(form.get("courseId"));
   await switchToDalaaCredits(db(), actor);
+  if (form.get("welcome") === "1") onToCourse(courseId);
   back(courseId, "saved=dalaa");
+}
+
+/** "Decide later" on the first-launch step: DALAA credits for now, and on to the course. */
+export async function decideLaterAction(form: FormData): Promise<void> {
+  const actor = await requireActor();
+  const courseId = String(form.get("courseId"));
+  await decideLater(db(), actor);
+  onToCourse(courseId);
 }
 
 /** "Check again" after fixing a key that failed. */

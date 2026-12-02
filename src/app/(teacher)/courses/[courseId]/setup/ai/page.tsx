@@ -12,7 +12,7 @@ import { db } from "@/db/client";
 import { Bar, Panel, StatTile, share } from "@/results/insights-charts";
 import { defaultModels } from "@/ai/models";
 import { listModels } from "@/ai/openrouter";
-import { dailyLimitAction, ownModelsAction, payForCourseAction, weeklyCapAction } from "./actions";
+import { dailyLimitAction, decideLaterAction, ownModelsAction, payForCourseAction, weeklyCapAction } from "./actions";
 import { ModelPicks, PayChoice } from "./pay-choice";
 
 export const metadata: Metadata = { title: "AI and costs" };
@@ -31,6 +31,27 @@ export default async function AiCostsPage({ params, searchParams }: PageProps<"/
   const cap = account.weeklyCapUsd;
   const capShare = cap === null ? 0 : share(c.weekUsd, cap);
   const perStudent = c.students === 0 ? null : c.course.byPurpose.find((p) => p.label === "Student chats");
+
+  if (sp.welcome === "1" && c.payer.mine) {
+    return (
+      <div className="flex max-w-4xl flex-col gap-5">
+        <header className="flex flex-col gap-2">
+          <h2 className="text-2xl font-normal">Before you start: how should DALAA pay for AI?</h2>
+          <p className="max-w-[65ch] text-muted">
+            Your activities use AI for every chat reply, grade and draft, usually a cent or two for a whole student chat. Pick
+            one way to pay for all your courses; you can change it any time on Setup → AI and costs.
+          </p>
+        </header>
+        {typeof sp.error === "string" && <p role="alert" className="rounded-panel bg-danger-soft px-4 py-2 text-danger">{sp.error}</p>}
+        <PayChoice courseId={course.id} account={account} balance={usd(credit.usd)} welcome />
+        <form action={decideLaterAction}>
+          <input type="hidden" name="courseId" value={course.id} />
+          <button className="text-accent-text underline">Decide later</button>
+          <span className="ml-2 text-sm text-muted">Your courses use DALAA credits until you choose.</span>
+        </form>
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-6">
