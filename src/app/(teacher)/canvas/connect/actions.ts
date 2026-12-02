@@ -7,5 +7,6 @@ import { db } from "@/db/client";
 
 export async function disconnectCanvasAction(): Promise<void> {
   await disconnect(db(), await requireActor());
-  revalidatePath("/settings");
+  // Settings and every course's DALAA preferences show the connection.
+  revalidatePath("/", "layout");
 }

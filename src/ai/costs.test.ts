@@ -94,6 +94,12 @@ describe("a teacher's AI costs", () => {
     const mine = await courseNotices(db, prof, course, usd);
     expect(mine.notices.map((n) => n.id)).toEqual(["low"]);
     expect(mine.notices[0].text).toMatch(/don't have DALAA credit yet/);
+    // Credit is sorted out in DALAA preferences; a weekly limit, from the course's AI and usage too.
+    expect(mine.notices[0].href).toBe(`/courses/${course}/setup/preferences`);
+    await setWeeklyCap(db, prof, 0.01, 80);
+    await spend("0.02");
+    const capped = await courseNotices(db, prof, course, usd);
+    expect(capped.notices.find((n) => n.id === "cap-over")?.href).toBe(`/courses/${course}/setup/ai`);
     expect((await courseNotices(db, co, course, usd)).notices).toEqual([]);
   });
 

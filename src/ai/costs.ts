@@ -8,14 +8,24 @@
 import { getTaughtCourse } from "@/courses/queries";
 import type { Actor } from "@/db/scope";
 import type { Db } from "@/db/types";
-import { aiAccount, balance, payerFor, spendBetween, warnings, weekWindow, type AiAccount, type Balance, type Warning } from "./billing";
+import {
+  aiAccount,
+  balance,
+  creditGrants,
+  payerFor,
+  spendBetween,
+  warnings,
+  weekWindow,
+  type AiAccount,
+  type Balance,
+  type CreditGrant,
+  type Warning,
+} from "./billing";
+import { setupPath } from "@/courses/setup-paths";
 import { lastDays, spendSummary, type SpendSummary } from "./usage";
 
 export const COST_DAYS = 30;
 
-/** Setup → AI and costs; `welcome` is the first-launch "Set up AI" step. */
-export const aiSetupPath = (courseId: string, options: { welcome?: boolean } = {}) =>
-  `/courses/${courseId}/setup/ai${options.welcome ? "?welcome=1" : ""}`;
 
 export type CourseCosts = {
   /** The teacher who pays; the signed-in teacher when `mine`. */
@@ -31,7 +41,7 @@ export type CourseCosts = {
   students: number;
   /** Who sent the most messages in the last 7 days. */
   busiest: { name: string; messages: number }[];
-  grants: { amountUsd: number; reason: string; at: Date }[];
+  grants: CreditGrant[];
 };
 
 /** Null when the actor doesn't teach this course. */
@@ -63,12 +73,7 @@ export async function courseCosts(db: Db, actor: Actor, courseId: string, now = 
         group by u.display_name order by messages desc, name limit 5`,
       [courseId, now],
     ),
-    payerId === actor.userId
-      ? db.query<{ amount_usd: string; reason: string; created_at: Date }>(
-          "select amount_usd::text, reason, created_at from credit_grants where user_id = $1 order by created_at desc",
-          [payerId],
-        )
-      : Promise.resolve([]),
+    payerId === actor.userId ? creditGrants(db, payerId) : Promise.resolve([]),
   ]);
   return {
     payer: { userId: payerId, name: payer.display_name, mine: payerId === actor.userId },
@@ -80,7 +85,7 @@ export async function courseCosts(db: Db, actor: Actor, courseId: string, now = 
     allCoursesUsd: all.usd,
     students: students.n,
     busiest,
-    grants: grants.map((g) => ({ amountUsd: Number(g.amount_usd), reason: g.reason, at: g.created_at })),
+    grants,
   };
 }
 
@@ -142,7 +147,12 @@ export async function courseNotices(db: Db, actor: Actor, courseId: string, mone
   const ctx = { account, credit, weekUsd };
   return {
     week: week.start.toISOString().slice(0, 10),
-    notices: warnings(account, credit, weekUsd).map((w) => ({ id: w, ...warningMessage(w, ctx, money) })),
+    notices: warnings(account, credit, weekUsd).map((w) => ({
+      id: w,
+      // A weekly limit is changed in DALAA preferences; so are the key and credit.
+      href: setupPath(courseId, w === "cap-warn" || w === "cap-over" ? "ai" : "preferences"),
+      ...warningMessage(w, ctx, money),
+    })),
   };
 }
 

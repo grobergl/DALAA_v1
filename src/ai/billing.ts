@@ -217,3 +217,14 @@ export async function aiPaused(db: Db, courseId: string): Promise<boolean> {
   );
   return row.paused;
 }
+
+export type CreditGrant = { amountUsd: number; reason: string; at: Date };
+
+/** The credit staff granted this teacher, newest first. */
+export async function creditGrants(db: Db, userId: string): Promise<CreditGrant[]> {
+  const rows = await db.query<{ amount_usd: string; reason: string; created_at: Date }>(
+    "select amount_usd::text, reason, created_at from credit_grants where user_id = $1 order by created_at desc",
+    [userId],
+  );
+  return rows.map((g) => ({ amountUsd: Number(g.amount_usd), reason: g.reason, at: g.created_at }));
+}

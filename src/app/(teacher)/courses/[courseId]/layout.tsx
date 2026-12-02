@@ -30,7 +30,7 @@ export default async function CourseLayout({ children, params }: LayoutProps<"/c
     },
     { href: `${base}/materials`, label: "Materials", also: [`${base}/content`] },
     { href: `${base}/results`, label: "Results" },
-    { href: `${base}/setup`, label: "Setup", also: [`${base}/students`] },
+    { href: `${base}/setup`, label: "Setup" },
     { href: `${base}/help`, label: "Help" },
   ];
   // Inside Canvas, Canvas's own course menu does the switching.
@@ -61,7 +61,7 @@ export default async function CourseLayout({ children, params }: LayoutProps<"/c
           tabs={tabs}
         />
       </div>
-      <AiBanner notices={notices} week={week} href={`${base}/setup/ai`} />
+      <AiBanner notices={notices} week={week} />
       {children}
     </>
   );

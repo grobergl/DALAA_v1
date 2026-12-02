@@ -23,7 +23,7 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 export default async function CourseStudentsPage({
   params,
   searchParams,
-}: PageProps<"/courses/[courseId]/students">) {
+}: PageProps<"/courses/[courseId]/setup/class-list">) {
   const { actor, course } = await loadTaughtCourse((await params).courseId);
   const q = await searchParams;
   const count = (key: string) => {
@@ -127,7 +127,7 @@ export default async function CourseStudentsPage({
           {studentViews > 0 && (
             <p className="border-t border-border px-4 py-3 text-sm">
               <Link
-                href={showStudentView ? `/courses/${course.id}/students` : `/courses/${course.id}/students?studentview=1`}
+                href={showStudentView ? `/courses/${course.id}/setup/class-list` : `/courses/${course.id}/setup/class-list?studentview=1`}
                 className="font-medium text-accent-text hover:underline"
               >
                 {showStudentView ? "Hide Canvas Student View" : `Show Canvas Student View (${studentViews})`}
