@@ -141,3 +141,19 @@ export async function courseNotices(db: Db, actor: Actor, courseId: string, mone
     notices: warnings(account, credit, weekUsd).map((w) => ({ id: w, ...warningMessage(w, ctx, money) })),
   };
 }
+
+/** Messages a student may send in a course in 24 hours, unless the teacher sets another number (D-049). */
+export const DEFAULT_DAILY_MESSAGES = 150;
+
+export async function dailyMessageLimit(db: Db, courseId: string): Promise<number> {
+  const [row] = await db.query<{ daily_message_limit: number | null }>("select daily_message_limit from courses where id = $1", [courseId]);
+  return row?.daily_message_limit ?? DEFAULT_DAILY_MESSAGES;
+}
+
+/** A teacher of the course sets its limit; null goes back to the default. False when they don't teach it. */
+export async function setDailyMessageLimit(db: Db, actor: Actor, courseId: string, limit: number | null): Promise<boolean> {
+  if (limit !== null && (!Number.isInteger(limit) || limit < 1 || limit > 10_000)) throw new Error("Enter a whole number of messages from 1 to 10,000");
+  if (!(await getTaughtCourse(db, actor, courseId))) return false;
+  await db.query("update courses set daily_message_limit = $2 where id = $1", [courseId, limit]);
+  return true;
+}

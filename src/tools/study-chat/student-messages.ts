@@ -14,3 +14,6 @@ export const REPLY_FAILED = "The reply didn't come through. Send your message ag
 export const AI_PAUSED = "The AI is paused for this course right now, so the chat can't reply. Your teacher can see this; try again later.";
 
 export const ADD_WORK_FIRST = "Add your work before you start the chat.";
+
+export const dailyLimitReached = (limit: number) =>
+  `You've sent ${limit} messages in this course in the last 24 hours, the most your teacher allows. You can send more tomorrow.`;

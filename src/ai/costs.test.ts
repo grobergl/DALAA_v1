@@ -3,7 +3,16 @@ import type { Actor } from "@/db/scope";
 import type { Db } from "@/db/types";
 import { testDb } from "@/test/db";
 import { NEW_ACCOUNT } from "./billing";
-import { courseCosts, courseNotices, payForCourse, setWeeklyCap, warningMessage } from "./costs";
+import {
+  courseCosts,
+  courseNotices,
+  dailyMessageLimit,
+  DEFAULT_DAILY_MESSAGES,
+  payForCourse,
+  setDailyMessageLimit,
+  setWeeklyCap,
+  warningMessage,
+} from "./costs";
 import { usd } from "./usage";
 
 describe("a teacher's AI costs", () => {
@@ -96,5 +105,26 @@ describe("a teacher's AI costs", () => {
     expect(warningMessage("negative", ctx, usd)).toMatchObject({ dismissible: true });
     expect(warningMessage("negative", ctx, usd).text).toContain("−$1.00");
     expect(warningMessage("cap-over", ctx, usd).text).toContain("past your $10.00 weekly limit");
+  });
+});
+
+describe("the daily message limit setting", () => {
+  it("defaults, can be set by a teacher of the course, and refuses nonsense", async () => {
+    const db = await testDb();
+    const [{ id: inst }] = await db.query<{ id: string }>("select id from institutions");
+    const [{ id: prof }] = await db.query<{ id: string }>("insert into users (institution_id, external_id, display_name) values ($1, 'p', 'p') returning id", [inst]);
+    const [{ id: other }] = await db.query<{ id: string }>("insert into users (institution_id, external_id, display_name) values ($1, 'o', 'o') returning id", [inst]);
+    const [{ id: course }] = await db.query<{ id: string }>("insert into courses (institution_id, code, title, term, created_by) values ($1, 'C', 'C', 'W', $2) returning id", [inst, prof]);
+    await db.query("insert into course_members (course_id, user_id, role) values ($1, $2, 'instructor')", [course, prof]);
+    const actor = (userId: string): Actor => ({ userId, institutionId: inst, netId: userId, displayName: userId, isStaff: true, isAdmin: false });
+
+    expect(await dailyMessageLimit(db, course)).toBe(DEFAULT_DAILY_MESSAGES);
+    expect(await setDailyMessageLimit(db, actor(prof), course, 40)).toBe(true);
+    expect(await dailyMessageLimit(db, course)).toBe(40);
+    expect(await setDailyMessageLimit(db, actor(other), course, 5)).toBe(false);
+    await expect(setDailyMessageLimit(db, actor(prof), course, 0)).rejects.toThrow(/1 to 10,000/);
+    await expect(setDailyMessageLimit(db, actor(prof), course, 2.5)).rejects.toThrow(/whole number/);
+    await setDailyMessageLimit(db, actor(prof), course, null);
+    expect(await dailyMessageLimit(db, course)).toBe(DEFAULT_DAILY_MESSAGES);
   });
 });
