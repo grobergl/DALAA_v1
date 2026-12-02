@@ -52,6 +52,7 @@ Still-open questions are in *Open*, after the list.
 | D-048 | Study Chat modes say what the student does; Defend becomes its own tool | current |
 | D-049 | Who pays for AI: DALAA credits or the teacher's own OpenRouter key; warn, don't stop | current |
 | D-050 | Setup has sub-tabs; DALAA preferences inside every course; activity defaults per course | current |
+| D-051 | A public landing page again, with the DALAA team's sign-in into /admin | current |
 
 ---
 
@@ -881,4 +882,22 @@ Canvas), and the Okta part of D-016. Updates D-015 and D-020.
   Defaults apply only when a chat is created; existing chats never change,
   and a choice the teacher makes for one chat (its length, the progress
   switch) wins. Points still follow the rubric; not a default.
+
+### D-051 · A public landing page again, with the DALAA team's sign-in into /admin
+*2026-12-02, Nathan: "lets build the landing page and we can have an admin
+login built off of that for the dala developers/founders".*
+- **`/` without a session shows the landing page** (`src/components/landing.tsx`),
+  not the sign-in page. It says what DALAA is and books a walkthrough. D-047
+  removed the October one because it described sign-in and course import
+  outside Canvas; this one describes DALAA as it is: a Canvas app (LTI 1.3),
+  Study Chat live, the other tools coming soon, AI paid with DALAA credits or
+  the teacher's own key. Same copy rules: no uncited statistics, no claim of
+  BYU approval, real screenshots only (`public/landing`).
+- **Teachers and students still never sign in outside Canvas.** The page's
+  "Team sign-in" goes to `/sign-in`, now titled for the DALAA team (founders
+  and developers): the email and password form first, with a note telling
+  teachers and students to open DALAA from Canvas. A successful sign-in goes
+  to `/admin`. Only allowlisted admins get in (`src/auth/password.ts`,
+  unchanged).
+- Signing out lands on `/`.
 

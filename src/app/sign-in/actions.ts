@@ -18,7 +18,8 @@ export async function passwordSignIn(form: FormData): Promise<void> {
   );
   if (!result.ok) redirect(`/sign-in?error=${result.reason}`);
   await startSession(result.userId);
-  redirect("/");
+  // Only admins get this far (src/auth/password.ts); their dashboard is /admin.
+  redirect("/admin");
 }
 
 /** The local dev stand-in: a login ID, no Canvas (src/auth/dev.ts). */
@@ -38,5 +39,5 @@ export async function devSignIn(form: FormData): Promise<void> {
 
 export async function signOut(): Promise<void> {
   await endSession();
-  redirect("/sign-in");
+  redirect("/");
 }

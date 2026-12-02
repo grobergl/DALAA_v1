@@ -5,6 +5,7 @@ import { listStudentAssignments, type StudentAssignment } from "@/activities/que
 import { takePath } from "@/attempts/store";
 import { currentActor } from "@/auth/current";
 import { FeedbackButton } from "@/components/feedback";
+import { Landing } from "@/components/landing";
 import { LocalTime } from "@/components/local-time";
 import { Logo } from "@/components/logo";
 import { EmptyState } from "@/components/ui";
@@ -34,13 +35,12 @@ function statusLabel(a: StudentAssignment): string {
 
 /**
  * Home: teachers go to their courses; students see their courses'
- * assignments (`?course=` shows just one). Without a session, the sign-in page,
- * which says to open DALAA from Canvas (D-047).
+ * assignments (`?course=` shows just one). Without a session, the public
+ * landing page (D-051); its team sign-in is for DALAA staff only (D-047).
  */
 export default async function Home({ searchParams }: PageProps<"/">) {
   const actor = await currentActor();
-  // Everyone arrives through Canvas (D-047); without a session, the sign-in page says so.
-  if (!actor) redirect("/sign-in");
+  if (!actor) return <Landing />;
   if (actor.isStaff) redirect("/courses");
   const [taken, assignments] = await Promise.all([listTakenCourses(db(), actor), listStudentAssignments(db(), actor)]);
   const { course } = await searchParams;
