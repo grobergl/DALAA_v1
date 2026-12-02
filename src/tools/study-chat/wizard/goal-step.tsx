@@ -1,11 +1,15 @@
 import { randomUUID } from "node:crypto";
 import Link from "next/link";
+import { activityDefaults } from "@/activities/defaults";
 import { activityMaterials } from "@/activities/materials";
 import { aiFor } from "@/ai/models";
 import { keepFrom } from "@/courses/origin";
+import { setupPath as courseSetupPath } from "@/courses/setup-paths";
 import { db } from "@/db/client";
 import { keepPicker, PICKER_PARAM, pickerRequest } from "@/lti/picker";
 import type { CreateScreenProps } from "@/tools/screens";
+import { STUDY_CHAT } from "../create";
+import { describeDefaults, readDefaults } from "../defaults";
 import { StudyChatSetupSettings } from "../schema";
 import { suggestTypes } from "../suggest";
 import { GoalTypeForm } from "./goal-type-form";
@@ -48,20 +52,34 @@ export async function GoalStep({ actor, course, searchParams }: CreateScreenProp
   const suggested = await suggestTypes(db(), (await aiFor(db(), course.id)).grader, { userId: actor.userId, courseId: course.id }, materials);
   const count = materials.readings.length + materials.guides.length;
 
+  // The course's Activity defaults (D-050) this chat will start with, said once here.
+  const defaults = describeDefaults(readDefaults(await activityDefaults(db(), course.id, STUDY_CHAT)));
+  const fromDefaults = defaults.length > 0 && (
+    <p className="text-sm">
+      From this course&apos;s activity defaults: {defaults.join(", ")}.{" "}
+      <Link href={courseSetupPath(course.id, "defaults")} className="text-accent-text underline">
+        Change them
+      </Link>
+    </p>
+  );
+
   return (
     <WizardShell
       go={{ materials: { href: back } }}
       step="goal"
       title={title}
       note={
-        suggested[0].reason ? (
+        <>
+          {suggested[0].reason ? (
           <p>
             I read your {count === 1 ? "material" : `${count} materials`}. {groupOf(suggested[0].mode).label} fits it best, so it&apos;s
             picked. Then write the learning goal, or press Draft and I&apos;ll write one for the kind you picked.
           </p>
-        ) : (
-          <p>Pick how students will work with the AI, then write the goal. Next, you&apos;ll set up the AI&apos;s role.</p>
-        )
+          ) : (
+            <p>Pick how students will work with the AI, then write the goal. Next, you&apos;ll set up the AI&apos;s role.</p>
+          )}
+          {fromDefaults}
+        </>
       }
     >
       <GoalTypeForm

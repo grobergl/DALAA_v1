@@ -26,6 +26,10 @@ import { MODE_SLUGS, MODES } from "./modes";
  */
 export const STRICTNESS = ["strict", "balanced", "lenient"] as const;
 
+/** What the persona's helpfulness and the grader's strictness are called on teacher screens. */
+export const HELPFULNESS_LABELS = { challenging: "Challenging", balanced: "Balanced", supportive: "Supportive" } as const;
+export const STRICTNESS_LABELS = { strict: "Strict", balanced: "Balanced", lenient: "Lenient" } as const;
+
 /** How students write their messages (D-038): typing, speaking into the microphone, or their choice. */
 export const ANSWER_WITH = ["typing", "speaking", "either"] as const;
 export type AnswerWith = (typeof ANSWER_WITH)[number];

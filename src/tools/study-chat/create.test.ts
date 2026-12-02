@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { beforeEach, describe, expect, it } from "vitest";
+import { setActivityDefaults } from "@/activities/defaults";
 import { activityMaterials } from "@/activities/materials";
 import { getTaughtActivity, rememberSetupStep } from "@/activities/store";
 import { saveGuide } from "@/content/guide";
@@ -9,6 +10,7 @@ import type { Actor } from "@/db/scope";
 import type { Db } from "@/db/types";
 import { findTool, isLive } from "@/tools/catalog";
 import { blankSettings, createStudyChat, publishStudyChat, retype, retypeStudyChat, saveStudyChat, startStudyChat, STUDY_CHAT, unfinished } from "./create";
+import type { StudyChatSettings } from "./schema";
 import { studentView } from "./student-view";
 import { answering, draft, drafted } from "./test-fixtures";
 
@@ -326,6 +328,21 @@ describe("creating a Study Chat", () => {
     expect(unfinished(partly)).toContain("“How it's scored › Criteria” needs at least one.");
     expect(await publishStudyChat(db, prof, started.activityId)).toEqual({ ok: false, reason: expect.stringMatching(/^Finish setting it up before you publish: /) });
     expect(unfinished(draft())).toEqual([]);
+  });
+
+  it("starts a new chat with the course's activity defaults, and leaves chats already made alone (D-050)", async () => {
+    const request = { contentIds: [content], guideIds: [], mode: "debate" as const, goal: "Defend a side.", studentWork: false, typeReason: null };
+    const before = await startStudyChat(db, prof, course, { ...request, creationKey: randomUUID() });
+    if (!before.ok) throw new Error(before.reason);
+    expect(await setActivityDefaults(db, prof, course, STUDY_CHAT, { minutes: "20-30", answerWith: "speaking", strictness: "strict" })).toBe(true);
+
+    const after = await startStudyChat(db, prof, course, { ...request, creationKey: randomUUID() });
+    if (!after.ok) throw new Error(after.reason);
+    const made = (await getTaughtActivity(db, prof, after.activityId))?.settings as StudyChatSettings;
+    expect(made.completion.maxTurns).toBe(20);
+    expect(made.answerWith).toBe("speaking");
+    expect(made.rubric.strictness).toBe("strict");
+    expect((await getTaughtActivity(db, prof, before.activityId))?.settings).toEqual(blankSettings(request));
   });
 
   it("changes a saved chat's kind and goal and keeps everything written (feedback 21e8c594)", async () => {

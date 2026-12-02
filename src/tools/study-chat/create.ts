@@ -5,10 +5,12 @@
  */
 
 import type { LanguageModel } from "ai";
+import { activityDefaults } from "@/activities/defaults";
 import { setActivityMaterials } from "@/activities/materials";
 import { activityForKey, createActivity, getTaughtActivity, publishActivity, updateActivity } from "@/activities/store";
 import type { Actor } from "@/db/scope";
 import type { Db } from "@/db/types";
+import { applyDefaults, readDefaults } from "./defaults";
 import { draftSettings } from "./draft";
 import { MODES, type ModeSlug } from "./modes";
 import { rubricPoints, settingProblems, StudyChatSettings, StudyChatSetupSettings } from "./schema";
@@ -79,7 +81,13 @@ export async function createStudyChat(
   );
   if (!draft.ok) return draft;
   const typeReason = request.typeReason?.trim().replace(/\s+/g, " ").slice(0, MAX_REASON_CHARS) || undefined;
-  const settings = { ...draft.settings, showProgress: request.showProgress ?? false, ...(typeReason ? { typeReason } : {}) };
+  // The course's activity defaults (D-050), except what the teacher chose for this chat: its length and the progress switch.
+  const defaults = readDefaults(await activityDefaults(db, courseId, STUDY_CHAT));
+  const settings = {
+    ...applyDefaults(draft.settings, defaults, { keepMinutes: Boolean(request.minutes) }),
+    showProgress: request.showProgress ?? defaults.showProgress ?? false,
+    ...(typeReason ? { typeReason } : {}),
+  };
 
   const saved = await createActivity(db, actor, courseId, request.creationKey, {
     tool: STUDY_CHAT,
@@ -154,7 +162,8 @@ export async function startStudyChat(db: Db, actor: Actor, courseId: string, req
   const saved = await createActivity(db, actor, courseId, request.creationKey, {
     tool: STUDY_CHAT,
     title: picked.readings[0]?.name.trim() || "Study Chat",
-    settings: blankSettings({ ...request, goal }),
+    // The course's activity defaults (D-050) over DALAA's usual starting point.
+    settings: applyDefaults(blankSettings({ ...request, goal }), readDefaults(await activityDefaults(db, courseId, STUDY_CHAT))),
     points: null,
   });
   if (!saved.ok) return saved;
