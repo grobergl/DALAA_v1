@@ -58,7 +58,7 @@ Parent: #35. Each theme is one issue with a checklist.
 | Material grounding | Linked sources, citations/page refs, versioned source snapshots, AI source allowlist | #54 |
 | Student experience | WCAG 2.2 AA audit, mobile polish, hints/retries/timers controls, accommodation overrides | #55 |
 | Readiness & pretests | Diagnostic pretests, prerequisites, branching/exemption, pre vs. post | #56 |
-| AI & prompt mgmt | **Bring your own AI key** (a teacher's or BYU's provider instead of ours, D-047), budgets/alerts/rate limits, costs shown on the Setup tab, prompt tests, model comparison, rollback | #57 |
+| AI & prompt mgmt | Done 2026-12-02 (D-049): teachers' own OpenRouter keys, DALAA credits granted in `/admin`, weekly limits and alerts, daily messages per student, costs on Setup → AI and costs. Still to come: a school's own key (BYU) above its teachers, card payments, prompt tests, model comparison, rollback | #57 |
 | Review & disputes | Review-queue states, annotations, retry/evidence requests, disputes, confidence indicators | #58 |
 | Monitoring & alerts | Neutral focus/screen-switch events, thresholds, live dashboard | #59 |
 | Analytics & research | By objective/question, misconceptions, cross-section, AI vs. instructor, de-identified export | #60 |

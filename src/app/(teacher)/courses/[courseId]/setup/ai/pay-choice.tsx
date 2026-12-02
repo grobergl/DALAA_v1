@@ -8,11 +8,17 @@ import { recheckKeyAction, saveKeyAction, useDalaaAction } from "./actions";
  * step: DALAA credits, or their own OpenRouter key. The key goes from this
  * form to the server and is never shown again, only its last 4 characters.
  */
-export function PayChoice({ courseId, account, balance }: { courseId: string; account: AiAccount; balance: string }) {
+export function PayChoice({ courseId, account, balance, welcome = false }: { courseId: string; account: AiAccount; balance: string; welcome?: boolean }) {
   const own = account.billing === "own_key";
+  const hidden = (
+    <>
+      <input type="hidden" name="courseId" value={courseId} />
+      {welcome && <input type="hidden" name="welcome" value="1" />}
+    </>
+  );
   const keyForm = (
     <form action={saveKeyAction} className="flex flex-col gap-2">
-      <input type="hidden" name="courseId" value={courseId} />
+      {hidden}
       <label className="flex flex-col gap-1">
         <span className="text-sm font-bold">{own ? "Replace your key" : "Your OpenRouter key"}</span>
         <input name="key" type="password" required autoComplete="off" spellCheck={false} placeholder="sk-or-v1-…" className={inputStyles} />
@@ -34,14 +40,14 @@ export function PayChoice({ courseId, account, balance }: { courseId: string; ac
   return (
     <div className="grid gap-4 md:grid-cols-2">
       <section className={`flex flex-col gap-3 rounded-panel border p-4 ${own ? "border-border" : "border-accent bg-accent-soft/40"}`}>
-        <h4 className="font-bold">DALAA credits{!own && <span className="ml-2 text-sm font-normal text-muted">(what you use now)</span>}</h4>
+        <h4 className="font-bold">DALAA credits{!own && !welcome && <span className="ml-2 text-sm font-normal text-muted">(what you use now)</span>}</h4>
         <p className="text-sm">
           The DALAA team adds credit to your account; each AI call takes what it cost, with nothing added on. Your balance: <b>{balance}</b>.
         </p>
-        {own && (
+        {(own || welcome) && (
           <form action={useDalaaAction}>
-            <input type="hidden" name="courseId" value={courseId} />
-            <Button variant="secondary">Use DALAA credits instead</Button>
+            {hidden}
+            <Button variant={welcome ? "primary" : "secondary"}>{welcome ? "Use DALAA credits" : "Use DALAA credits instead"}</Button>
           </form>
         )}
       </section>

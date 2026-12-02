@@ -13,6 +13,10 @@ import { lastDays, spendSummary, type SpendSummary } from "./usage";
 
 export const COST_DAYS = 30;
 
+/** Setup → AI and costs; `welcome` is the first-launch "Set up AI" step. */
+export const aiSetupPath = (courseId: string, options: { welcome?: boolean } = {}) =>
+  `/courses/${courseId}/setup/ai${options.welcome ? "?welcome=1" : ""}`;
+
 export type CourseCosts = {
   /** The teacher who pays; the signed-in teacher when `mine`. */
   payer: { userId: string; name: string; mine: boolean };
