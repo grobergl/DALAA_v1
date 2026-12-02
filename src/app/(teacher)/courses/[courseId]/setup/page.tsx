@@ -2,7 +2,8 @@ import { CheckCircle, Circle } from "@phosphor-icons/react/dist/ssr";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { listCourseActivities } from "@/activities/queries";
-import { PreviewNote } from "@/components/preview-note";
+import { COST_DAYS, courseCosts } from "@/ai/costs";
+import { usd } from "@/ai/usage";
 import { AI_ONLY_EXPLAINED } from "@/content/guide-label";
 import { loadTaughtCourse } from "@/courses/load";
 import { db } from "@/db/client";
@@ -19,10 +20,12 @@ export const metadata: Metadata = { title: "Course setup" };
 export default async function SetupTabPage({ params }: PageProps<"/courses/[courseId]/setup">) {
   const { actor, course } = await loadTaughtCourse((await params).courseId);
   const base = `/courses/${course.id}`;
-  const [activities, fromLti] = await Promise.all([
+  const [activities, fromLti, costs] = await Promise.all([
     listCourseActivities(db(), actor, course.id),
     isLtiCourse(db(), course.id),
+    courseCosts(db(), actor, course.id),
   ]);
+  if (!costs) throw new Error("A course the teacher teaches has no costs");
   const connected = course.canvasLinked || fromLti;
 
   const steps = [
@@ -123,11 +126,17 @@ export default async function SetupTabPage({ params }: PageProps<"/courses/[cour
       </section>
 
       <section className={section}>
-        <h3 className="text-lg font-bold">AI models and defaults</h3>
-        <PreviewNote>
-          Coming later: choose the AI model for chats and grading, see AI costs, and set the chat options every new
-          activity in this course starts with.
-        </PreviewNote>
+        <h3 className="text-lg font-bold">AI and costs</h3>
+        <p>
+          {costs.payer.mine
+            ? `Your DALAA credit: ${usd(costs.credit.usd)}. This course's AI cost ${usd(costs.course.usd)} in the last ${COST_DAYS} days.`
+            : `${costs.payer.name} pays for this course's AI. It cost ${usd(costs.course.usd)} in the last ${COST_DAYS} days.`}
+        </p>
+        <p>
+          <Link href={`${base}/setup/ai`} className="text-accent-text hover:underline">
+            See AI costs and set a weekly limit
+          </Link>
+        </p>
       </section>
     </div>
   );

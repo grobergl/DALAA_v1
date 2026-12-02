@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { courseNotices } from "@/ai/costs";
+import { usd } from "@/ai/usage";
+import { AiBanner } from "@/components/ai-banner";
 import { inFrame } from "@/components/embed";
 import type { Tab } from "@/components/tab-match";
 import { Tabs } from "@/components/tabs";
@@ -32,6 +35,7 @@ export default async function CourseLayout({ children, params }: LayoutProps<"/c
   ];
   // Inside Canvas, Canvas's own course menu does the switching.
   const others = framed ? [] : switchableCourses(await listTaughtCourses(db(), actor), course.id);
+  const { notices, week } = await courseNotices(db(), actor, course.id, usd);
 
   return (
     <>
@@ -57,6 +61,7 @@ export default async function CourseLayout({ children, params }: LayoutProps<"/c
           tabs={tabs}
         />
       </div>
+      <AiBanner notices={notices} week={week} href={`${base}/setup/ai`} />
       {children}
     </>
   );
