@@ -12,6 +12,7 @@ import { GradePanel } from "./grade-panel";
 import { GradebookGrid, type GridColumn, type GridRow } from "./gradebook-grid";
 import { InsightsView } from "./insights-view";
 import { REFUSAL, onlyTestStudentsRefused, readSummary, summaryLines } from "./push-text";
+import { RosterRefresh } from "./roster-refresh";
 import { resultsView, type ResultsView } from "./view";
 
 export const metadata: Metadata = { title: "Results" };
@@ -49,6 +50,7 @@ export default async function ResultsPage({ params, searchParams }: PageProps<"/
 
   return (
     <div className="flex flex-col gap-5">
+      {linked && <RosterRefresh courseId={course.id} syncedAt={course.canvasSyncedAt} q={q} />}
       <nav aria-label="Show results" className="inline-flex max-w-full self-start overflow-x-auto rounded-control border border-border-strong text-sm">
         {views.map((v, i) => (
           <Link

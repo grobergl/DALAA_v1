@@ -8,7 +8,7 @@ import type { Db } from "@/db/types";
 import { testDb } from "@/test/db";
 import { loadToolKey, type ToolKey } from "./keys";
 import { ensurePlatform, envRegistration, type Platform } from "./registration";
-import { isLtiCourse, planFromMembers, syncLtiRoster } from "./roster";
+import { isLtiCourse, planFromMembers, rosterIsStale, syncIfStale, syncLtiRoster } from "./roster";
 import { forgetServiceTokens } from "./services";
 import { ltiSubs } from "./users";
 
@@ -65,6 +65,16 @@ describe("planFromMembers and Canvas Student View", () => {
       ["a1b2c3", true],
       ["test@school.edu", undefined],
     ]);
+  });
+});
+
+describe("rosterIsStale", () => {
+  const now = new Date("2026-12-03T12:00:00Z");
+  it("is due when never synced or a day old, not before", () => {
+    expect(rosterIsStale(null, now)).toBe(true);
+    expect(rosterIsStale(new Date("2026-12-02T12:00:00Z"), now)).toBe(true);
+    expect(rosterIsStale(new Date("2026-12-02T12:00:01Z"), now)).toBe(false);
+    expect(rosterIsStale(new Date("2026-12-03T11:00:00Z"), now)).toBe(false);
   });
 });
 
@@ -195,6 +205,32 @@ describe("syncLtiRoster", () => {
     const id = await ltiCourse();
     const denied = (async () => Response.json({ error: "invalid_scope" }, { status: 400 })) as typeof globalThis.fetch;
     expect(await syncLtiRoster(db, prof, id, { fetch: denied, key })).toEqual({ ok: false, reason: "refused" });
+  });
+
+  it("syncs quietly on a teacher's launch only when the class list is a day old", async () => {
+    const id = await ltiCourse();
+    pages[MEMBERS] = { members: [learner("amy@school.edu")] };
+    // Never synced: syncs.
+    expect(await syncIfStale(db, prof.userId, id, new Date(), { fetch, key })).toMatchObject({ ok: true, added: 1 });
+    expect(await roster(id)).toEqual(["amy@school.edu:active"]);
+    // Just synced: nothing to do, Canvas isn't asked.
+    calls = [];
+    expect(await syncIfStale(db, prof.userId, id, new Date(), { fetch, key })).toBeNull();
+    expect(calls).toEqual([]);
+    // A day later: syncs again.
+    pages[MEMBERS] = { members: [learner("amy@school.edu"), learner("bo@school.edu")] };
+    const tomorrow = new Date(Date.now() + 25 * 3_600_000);
+    expect(await syncIfStale(db, prof.userId, id, tomorrow, { fetch, key })).toMatchObject({ ok: true, added: 1 });
+  });
+
+  it("doesn't sync quietly for someone who doesn't teach the course", async () => {
+    const id = await ltiCourse();
+    const [{ id: student }] = await db.query<{ id: string }>(
+      "insert into users (institution_id, external_id, display_name) values ($1, 'kid', 'Kid') returning id",
+      [prof.institutionId],
+    );
+    expect(await syncIfStale(db, student, id, new Date(), { fetch, key })).toBeNull();
+    expect(calls).toEqual([]);
   });
 
   it("only lets the course's instructor sync", async () => {

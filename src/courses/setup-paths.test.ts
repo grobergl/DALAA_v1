@@ -8,7 +8,6 @@ describe("Setup's sub-tabs", () => {
   it("has an address for each, and the first-launch step only on DALAA preferences", () => {
     expect(SETUP_TABS.map((t) => setupPath(ID, t.slug))).toEqual([
       `/courses/${ID}/setup`,
-      `/courses/${ID}/setup/class-list`,
       `/courses/${ID}/setup/ai`,
       `/courses/${ID}/setup/defaults`,
       `/courses/${ID}/setup/preferences`,
@@ -22,6 +21,6 @@ describe("Setup's sub-tabs", () => {
     const lit = (path: string) => tabs.filter((t) => isCurrentTab(t, path)).map((t) => t.label);
     expect(lit(`/courses/${ID}/setup`)).toEqual(["Getting started"]);
     expect(lit(`/courses/${ID}/setup/preferences`)).toEqual(["DALAA preferences"]);
-    expect(lit(`/courses/${ID}/setup/class-list`)).toEqual(["Class list"]);
+    expect(lit(`/courses/${ID}/setup/ai`)).toEqual(["AI and usage"]);
   });
 });
