@@ -9,10 +9,10 @@ export function back(path: string, run: () => Promise<void>, done: string): Prom
   return run().then(
     () => {
       revalidatePath("/admin", "layout");
-      redirect(`${path}?done=${encodeURIComponent(done)}`);
+      redirect(`${path}${path.includes("?") ? "&" : "?"}done=${encodeURIComponent(done)}`);
     },
     (error: unknown) => {
-      redirect(`${path}?error=${encodeURIComponent(error instanceof Error ? error.message : "That didn't work")}`);
+      redirect(`${path}${path.includes("?") ? "&" : "?"}error=${encodeURIComponent(error instanceof Error ? error.message : "That didn't work")}`);
     },
   );
 }

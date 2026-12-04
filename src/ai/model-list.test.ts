@@ -181,10 +181,19 @@ describe("the model list", () => {
       },
     });
     expect(await testModel(db, root, a, () => failing)).toBe("fail");
-    const [row] = await listModels(db);
+    const row = (await listModels(db)).find((m) => m.id === a);
     expect(row).toMatchObject({ testStatus: "fail", testDetail: { error: "model not found" } });
     const calls = await db.query<{ purpose: string; ok: boolean }>("select purpose, ok from ai_calls order by created_at");
     expect(calls.map((c) => c.purpose)).toEqual(["model_test", "model_test", "model_test"]);
+  });
+
+  it("starts with a list of current models, all off and out of the order, so nothing changes until one is ranked", async () => {
+    const starter = await listModels(db);
+    expect(starter.filter((m) => m.purpose === "chat").length).toBeGreaterThanOrEqual(10);
+    expect(starter.filter((m) => m.purpose === "grader").length).toBe(starter.filter((m) => m.purpose === "chat").length);
+    expect(starter.every((m) => !m.enabled && m.rank === 0 && m.inPerM !== null)).toBe(true);
+    vi.stubEnv("CHAT_MODEL", "env/chat-model");
+    expect(await dalaaModelIds(db, "chat", null)).toEqual(["env/chat-model"]);
   });
 
   it("is for super admins only", async () => {

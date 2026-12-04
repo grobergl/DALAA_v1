@@ -8,11 +8,18 @@ import { back } from "../back";
 const PAGE = "/admin/models";
 const text = (form: FormData, key: string) => String(form.get(key) ?? "").trim();
 const purpose = (form: FormData): Purpose => (form.get("purpose") === "grader" ? "grader" : "chat");
+const listPath = (p: Purpose) => (p === "grader" ? `${PAGE}?for=grader` : PAGE);
+
+/** Back to the list (Chat or Grading) the model with this id is on. */
+async function pageOf(id: string): Promise<string> {
+  const [row] = await db().query<{ purpose: Purpose }>("select purpose from ai_models where id::text = $1", [id]);
+  return listPath(row?.purpose ?? "chat");
+}
 
 export async function addModelAction(form: FormData): Promise<void> {
   const actor = await requireActor();
   await back(
-    PAGE,
+    listPath(purpose(form)),
     async () => {
       await addModel(db(), actor, text(form, "modelId"), purpose(form));
     },
@@ -22,24 +29,24 @@ export async function addModelAction(form: FormData): Promise<void> {
 
 export async function setRankAction(form: FormData): Promise<void> {
   const actor = await requireActor();
-  await back(PAGE, () => setRank(db(), actor, text(form, "id"), Number(text(form, "rank"))), "Order saved.");
+  await back(await pageOf(text(form, "id")), () => setRank(db(), actor, text(form, "id"), Number(text(form, "rank"))), "Order saved.");
 }
 
 export async function setEnabledAction(form: FormData): Promise<void> {
   const actor = await requireActor();
   const on = form.get("enabled") === "1";
-  await back(PAGE, () => setEnabled(db(), actor, text(form, "id"), on), on ? "Turned on." : "Turned off.");
+  await back(await pageOf(text(form, "id")), () => setEnabled(db(), actor, text(form, "id"), on), on ? "Turned on." : "Turned off.");
 }
 
 export async function removeModelAction(form: FormData): Promise<void> {
   const actor = await requireActor();
-  await back(PAGE, () => removeModel(db(), actor, text(form, "id")), "Removed.");
+  await back(await pageOf(text(form, "id")), () => removeModel(db(), actor, text(form, "id")), "Removed.");
 }
 
 export async function testModelAction(form: FormData): Promise<void> {
   const actor = await requireActor();
   await back(
-    PAGE,
+    await pageOf(text(form, "id")),
     async () => {
       if ((await testModel(db(), actor, text(form, "id"))) === "fail") throw new Error("The test failed. Its row says why.");
     },
@@ -47,23 +54,31 @@ export async function testModelAction(form: FormData): Promise<void> {
   );
 }
 
-export async function testAllAction(): Promise<void> {
+/** Tests the models the table shows (MakeTheCase's "Test all", over the filtered list), one after another. */
+export async function testShownAction(form: FormData): Promise<void> {
   const actor = await requireActor();
+  const ids = new Set(form.getAll("id").map(String));
   await back(
-    PAGE,
+    await pageOf([...ids][0] ?? ""),
     async () => {
       let failed = 0;
-      for (const m of await listModels(db())) if (m.enabled && (await testModel(db(), actor, m.id)) === "fail") failed++;
-      if (failed > 0) throw new Error(`${failed} ${failed === 1 ? "model" : "models"} failed the test. Their rows say why.`);
+      let tested = 0;
+      for (const m of await listModels(db())) {
+        if (!ids.has(m.id)) continue;
+        tested++;
+        if ((await testModel(db(), actor, m.id)) === "fail") failed++;
+      }
+      if (tested === 0) throw new Error("No models to test.");
+      if (failed > 0) throw new Error(`${failed} of ${tested} failed the test. Their rows say why.`);
     },
-    "Every model that's on passed.",
+    "Every model tested passed.",
   );
 }
 
-export async function refreshPricesAction(): Promise<void> {
+export async function refreshPricesAction(form: FormData): Promise<void> {
   const actor = await requireActor();
   await back(
-    PAGE,
+    listPath(purpose(form)),
     async () => {
       await refreshPrices(db(), actor);
     },
