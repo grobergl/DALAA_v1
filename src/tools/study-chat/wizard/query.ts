@@ -5,8 +5,34 @@
  */
 
 import { keepPicker } from "@/lti/picker";
+import { OFFERED_MODES, type ModeSlug } from "../modes";
 
 export type MaterialIds = { contentIds: string[]; guideIds: string[] };
+
+/**
+ * The kind of chat a teacher chose before step 2, from Help's "Create a chat
+ * like this" (D-055): `kind=<mode>`, carried through step 1 like the Canvas
+ * picker's request, and picked on step 2 instead of the suggestion.
+ */
+export const KIND_PARAM = "kind";
+
+/** The chosen kind a URL or form carries; null when there's none, or it isn't one a new chat can be. */
+export function chosenKind(value: unknown): ModeSlug | null {
+  return typeof value === "string" && (OFFERED_MODES as readonly string[]).includes(value) ? (value as ModeSlug) : null;
+}
+
+/** `path` with the chosen kind kept, when there is one. */
+export function keepKind(path: string, kind: ModeSlug | null): string {
+  if (!kind) return path;
+  const url = new URL(path, "http://dalaa.local");
+  url.searchParams.set(KIND_PARAM, kind);
+  return `${url.pathname}${url.search}`;
+}
+
+/** A new chat of this kind in the course: step 1, with the kind picked for step 2. */
+export function newChatOfKindPath(courseId: string, kind: ModeSlug): string {
+  return keepKind(`/courses/${courseId}/activities/new/study-chat?step=materials`, kind);
+}
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -49,9 +75,9 @@ export function savedIds(values: readonly string[]): MaterialIds {
 }
 
 /** Step 1 with these materials ticked. */
-export function materialsStepPath(courseId: string, ids: MaterialIds, picker: string | null): string {
+export function materialsStepPath(courseId: string, ids: MaterialIds, picker: string | null, kind: ModeSlug | null = null): string {
   const query = ids.contentIds.length + ids.guideIds.length > 0 ? `&${materialsQuery(ids)}` : "";
-  return keepPicker(`/courses/${courseId}/activities/new/study-chat?step=materials${query}`, picker);
+  return keepKind(keepPicker(`/courses/${courseId}/activities/new/study-chat?step=materials${query}`, picker), kind);
 }
 
 export type AddKind = "upload" | "paste" | "web";

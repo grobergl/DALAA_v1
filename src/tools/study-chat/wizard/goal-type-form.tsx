@@ -34,6 +34,7 @@ export function GoalTypeForm({
   back,
   activityId,
   from = null,
+  fromHelp = false,
 }: {
   courseId: string;
   creationKey: string;
@@ -49,6 +50,8 @@ export function GoalTypeForm({
   activityId?: string;
   /** The course the teacher opened the activity from (checked), kept through its saves (feedback 12b101b4). */
   from?: string | null;
+  /** The leading kind is the teacher's own choice from Help (D-055), not the AI's suggestion. */
+  fromHelp?: boolean;
 }) {
   const [state, action, pending] = useActionState<TypeState, FormData>(activityId ? editTypeAction : wizardTypeAction, {});
   const first = suggested[0].mode;
@@ -120,7 +123,7 @@ export function GoalTypeForm({
               {g.label}
               {leading && (
                 <span className="rounded-control bg-accent px-2 py-0.5 text-xs font-bold text-white">
-                  {activityId ? "Current kind" : "Suggested based on your reading"}
+                  {activityId ? "Current kind" : fromHelp ? "You chose this in Help" : "Suggested based on your reading"}
                 </span>
               )}
               {checked && <span className="text-xs font-bold text-accent-text">✓ Chosen</span>}

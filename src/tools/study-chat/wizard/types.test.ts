@@ -29,4 +29,16 @@ describe("activity type groups", () => {
       expect(MODES[slug].you, slug).not.toMatch(/\b(their|themselves|students)\b/i);
     }
   });
+
+  it("gives a kind with one style that style's name, so it has one name everywhere (D-055)", () => {
+    for (const group of pickerGroups().filter((g) => g.modes.length === 1)) {
+      expect(group.label, group.key).toBe(MODES[group.modes[0]].label);
+    }
+    expect(typeName("explain")).toBe("Teach it back");
+    expect(typeName("socratic")).toBe("Socratic questions");
+  });
+
+  it("has an example of every kind of chat, for Help", () => {
+    for (const slug of MODE_SLUGS) expect(MODES[slug].example, slug).toMatch(/\ba student\b.{20,}\.$/i);
+  });
 });

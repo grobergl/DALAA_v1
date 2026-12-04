@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { afterAddPath } from "@/content/return-path";
-import { addMaterialPath, goalFromQuery, goalStepPath, materialsFromQuery, materialsStepPath, minutesForTurns, MINUTES, savedIds } from "./query";
+import { addMaterialPath, chosenKind, goalFromQuery, goalStepPath, keepKind, materialsFromQuery, materialsStepPath, minutesForTurns, MINUTES, newChatOfKindPath, savedIds } from "./query";
 
 const C = "33333333-3333-4333-8333-333333333333";
 const A = "11111111-1111-4111-8111-111111111111";
@@ -77,5 +77,26 @@ describe("the chosen length on Chat options", () => {
 
   it("gives every length its own message count, so one click shows one choice", () => {
     expect(new Set(MINUTES.map((m) => m.turns)).size).toBe(MINUTES.length);
+  });
+});
+
+describe("a kind chosen from Help (D-055)", () => {
+  it("starts a new chat on step 1 with the kind, and keeps it through + Materials", () => {
+    const start = newChatOfKindPath(C, "debate");
+    expect(query(start)).toEqual({ step: "materials", kind: "debate" });
+
+    const ticked = { contentIds: [A], guideIds: [] };
+    const link = addMaterialPath(C, "paste", ticked, PICKER, (ids) => materialsStepPath(C, ids, PICKER, "debate"));
+    const back = afterAddPath(query(link).next, C, { id: N, aiOnly: false });
+    expect(query(back)).toMatchObject({ step: "materials", kind: "debate", addToCanvas: PICKER });
+    expect(materialsFromQuery(query(back))).toEqual({ contentIds: [A, N], guideIds: [] });
+  });
+
+  it("keeps only kinds a new chat can be", () => {
+    expect(chosenKind("socratic")).toBe("socratic");
+    expect(chosenKind("defend")).toBeNull();
+    expect(chosenKind("nope")).toBeNull();
+    expect(chosenKind(["debate"])).toBeNull();
+    expect(keepKind("/x?step=goal", null)).toBe("/x?step=goal");
   });
 });

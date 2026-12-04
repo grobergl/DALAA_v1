@@ -11,7 +11,8 @@ import { Button } from "@/components/ui";
 import { wizardMaterialsAction, type MaterialsPickState } from "../actions";
 import { PickerField } from "../forms";
 import { keepPicker } from "@/lti/picker";
-import { addMaterialPath, materialsQuery, savedIds, type AddKind, type MaterialIds } from "./query";
+import type { ModeSlug } from "../modes";
+import { addMaterialPath, KIND_PARAM, materialsQuery, materialsStepPath, savedIds, type AddKind, type MaterialIds } from "./query";
 import { WIZARD_FORM_ID } from "./steps";
 
 export type PickRow = {
@@ -48,6 +49,7 @@ export function MaterialsPickForm({
   activityId,
   savedStep,
   from = null,
+  kind = null,
 }: {
   courseId: string;
   formKey: string;
@@ -60,13 +62,17 @@ export function MaterialsPickForm({
   savedStep?: string;
   /** The course the teacher opened the activity from (checked), kept through its saves (feedback 12b101b4). */
   from?: string | null;
+  /** A new chat's kind, chosen from Help (D-055), kept for step 2 and through "+ Materials". */
+  kind?: ModeSlug | null;
 }) {
   const [state, action, pending] = useActionState<MaterialsPickState, FormData>(wizardMaterialsAction, {});
   const router = useRouter();
   const form = useRef<HTMLFormElement>(null);
   const drawn = rows.filter((r) => (state.ticked ? state.ticked.includes(r.value) : r.checked)).map((r) => r.value);
   // The href fits the boxes as drawn; a plain click reads the boxes as they are now.
-  const stepPath = savedStep ? (ids: MaterialIds) => keepPicker(`${savedStep}?${materialsQuery(ids)}`, addToCanvas) : undefined;
+  const stepPath = savedStep
+    ? (ids: MaterialIds) => keepPicker(`${savedStep}?${materialsQuery(ids)}`, addToCanvas)
+    : (ids: MaterialIds) => materialsStepPath(courseId, ids, addToCanvas, kind);
   const addPath = (kind: AddKind, ticked: string[]) => addMaterialPath(courseId, kind, savedIds(ticked), addToCanvas, stepPath);
   const [query, setQuery] = useState("");
   const [show, setShow] = useState<MaterialSource | null>(null);
@@ -88,6 +94,7 @@ export function MaterialsPickForm({
       <input type="hidden" name="courseId" value={courseId} />
       {activityId && <input type="hidden" name="activityId" value={activityId} />}
       <input type="hidden" name="formKey" value={formKey} />
+      {kind && <input type="hidden" name={KIND_PARAM} value={kind} />}
       <PickerField addToCanvas={addToCanvas} from={from} />
       {rows.length === 0 ? (
         <p className="border border-dashed border-border-strong px-6 py-10 text-muted">This course has no materials yet. Add one below.</p>

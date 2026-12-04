@@ -20,7 +20,7 @@ import { StudyChatSetupSettings } from "./schema";
 import { MODE_SLUGS, type ModeSlug } from "./modes";
 import { MAX_GOAL_CHARS, suggestGoalFor } from "./suggest";
 import { parsePicks, pickedMaterials, savePicks } from "./wizard/picks";
-import { materialsQuery } from "./wizard/query";
+import { chosenKind, keepKind, KIND_PARAM, materialsQuery } from "./wizard/query";
 import { savedStepRedirect, setupPath } from "./wizard/steps";
 import { reasonField, typeRequestFrom } from "./wizard/type-request";
 
@@ -92,7 +92,7 @@ export async function wizardMaterialsAction(_prev: MaterialsPickState, form: For
     // The form resets after the action; `ticked` keeps the teacher's ticks.
     return { error: saved.reason, reconnect: saved.reconnect ? `/canvas/connect?next=${encodeURIComponent(back)}` : undefined, ticked };
   }
-  if (!activityId) redirect(keepPicker(`${newPath(courseId)}?step=goal&${materialsQuery(saved)}`, picker));
+  if (!activityId) redirect(keepKind(keepPicker(`${newPath(courseId)}?step=goal&${materialsQuery(saved)}`, picker), chosenKind(form.get(KIND_PARAM))));
 
   const attached = await setActivityMaterials(db(), actor, activityId, saved);
   if (!attached.ok) return { error: attached.reason, ticked };

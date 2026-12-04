@@ -10,7 +10,8 @@ import { KindsOfActivities } from "./kinds-of-activities";
 const escaped = (s: string) => s.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("'", "&#x27;");
 
 describe("KindsOfActivities (feedback e4a2f33b)", () => {
-  const html = renderToStaticMarkup(createElement(KindsOfActivities));
+  const course = "c1805aab-d8d5-4f0f-b611-581a1d15936b";
+  const html = renderToStaticMarkup(createElement(KindsOfActivities, { courseId: course }));
 
   it("lists every tool, live and coming soon", () => {
     for (const tool of TOOLS) {
@@ -25,6 +26,13 @@ describe("KindsOfActivities (feedback e4a2f33b)", () => {
     for (const mode of OFFERED_MODES) {
       expect(html).toContain(escaped(MODES[mode].label));
       expect(html).toContain(escaped(MODES[mode].description));
+      expect(html).toContain(escaped(MODES[mode].example));
+    }
+  });
+
+  it("links each style to a new chat of that kind in this course (D-055)", () => {
+    for (const mode of OFFERED_MODES) {
+      expect(html).toContain(`href="/courses/${course}/activities/new/study-chat?step=materials&amp;kind=${mode}"`);
     }
   });
 
