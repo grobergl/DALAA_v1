@@ -9,6 +9,12 @@ export type ReleaseNote = { date: string; changes: string[] };
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    date: "2026-12-03",
+    changes: [
+      "There's no Class list to sync any more. Your class list comes from Canvas on its own: DALAA refreshes it when you open DALAA from your course, at most once a day. Results shows when it last matched Canvas, with \"Refresh from Canvas\" if you've just added students. Students never needed it to get in; it's what lets Results show who hasn't started and who left the course.",
+    ],
+  },
+  {
     date: "2026-12-02",
     changes: [
       "Setup → Activity defaults: choose what every new Study Chat in the course starts with: about how long it runs, a time limit, whether students can finish early, how they answer, whether they see their progress, how much the AI helps and how strictly it grades. Chats you already made don't change, and you can still change any of it on each chat. Step 2 of a new chat says which defaults it starts with.",

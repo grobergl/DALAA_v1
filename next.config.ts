@@ -11,8 +11,10 @@ const nextConfig: NextConfig = {
     return [
       { source: "/courses/:courseId/grading/:rest*", destination: "/courses/:courseId/results/:rest*", permanent: true },
       { source: "/courses/:courseId/dalaa", destination: "/courses/:courseId/setup", permanent: true },
-      // The class list moved under Setup's sub-tabs on 2026-12-02.
-      { source: "/courses/:courseId/students", destination: "/courses/:courseId/setup/class-list", permanent: true },
+      // The class list moved under Setup on 2026-12-02, then went away on 2026-12-03: it now
+      // syncs quietly on a teacher's launch, and Results has "Refresh from Canvas".
+      { source: "/courses/:courseId/students", destination: "/courses/:courseId/results", permanent: true },
+      { source: "/courses/:courseId/setup/class-list", destination: "/courses/:courseId/results", permanent: true },
     ];
   },
 };

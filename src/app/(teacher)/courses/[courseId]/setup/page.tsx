@@ -14,7 +14,7 @@ export const metadata: Metadata = { title: "Course setup" };
 
 /**
  * The course's Setup tab (D-032; named DALAA until feedback b352f412): what DALAA is, what's left to get this
- * course ready, and the course's setup (class list, Canvas). Every checklist
+ * course ready, and the course's setup (Canvas). Every checklist
  * item reads stored state; nothing is assumed.
  */
 export default async function SetupTabPage({ params }: PageProps<"/courses/[courseId]/setup">) {
@@ -35,12 +35,6 @@ export default async function SetupTabPage({ params }: PageProps<"/courses/[cour
         ? "Linked: grades go to this course's Canvas gradebook."
         : "Click Study Chat in the Canvas course menu once, so DALAA links this course and its gradebook.",
       link: null,
-    },
-    {
-      done: course.students > 0,
-      title: "Bring in the class list",
-      detail: `${course.students} ${course.students === 1 ? "student" : "students"} on the list.`,
-      link: { href: setupPath(course.id, "class-list"), label: "Class list" },
     },
     {
       done: costs.account.choseAt !== null || !costs.payer.mine,
@@ -113,15 +107,12 @@ export default async function SetupTabPage({ params }: PageProps<"/courses/[cour
             <b>Materials</b>: the readings and AI-only notes your activities use. {AI_ONLY_EXPLAINED}
           </li>
           <li>
-            <b>Results</b>: review scores and send them to Canvas.
+            <b>Results</b>: review scores, see who hasn&apos;t started, and send grades to Canvas. Your class list
+            comes from Canvas on its own.
           </li>
           <li>
             <b>Setup</b> (this tab), along the row above:
             <ul className="mt-1 flex list-[circle] flex-col gap-1 pl-5">
-              <li>
-                <Link href={setupPath(course.id, "class-list")} className="text-accent-text hover:underline">Class list</Link>:
-                your students{connected ? " and the sync with Canvas" : null}.
-              </li>
               <li>
                 <Link href={setupPath(course.id, "ai")} className="text-accent-text hover:underline">AI and usage</Link>: what
                 this course&apos;s AI costs, and how many messages a student may send each day.

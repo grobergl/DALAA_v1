@@ -9,9 +9,14 @@
  * - Only Learners become students; instructors and TAs are left alone.
  *   Canvas's Student View user is a student marked `student_view`.
  * - NRPS has no sections, so a student's section is never changed here.
+ *
+ * Teachers never press anything (2026-12-03): a teacher's launch syncs a
+ * class list older than a day (`syncIfStale`), and Results has "Refresh from
+ * Canvas". Students reach DALAA through Canvas whether or not this has run;
+ * it only tells Results who hasn't started and who left.
  */
 
-import { normalizeNetId } from "@/auth/admit";
+import { loadActor, normalizeNetId } from "@/auth/admit";
 import { CanvasError, canvasClient, type NrpsMember } from "@/canvas/client";
 import { applyPlan, taughtCourse, type ClassList, type SyncResult } from "@/courses/class-list";
 import { upsertStudent } from "@/courses/students";
@@ -114,4 +119,31 @@ export async function syncLtiRoster(db: Db, actor: Actor, courseId: string, deps
     return applied;
   });
   return { ok: true, ...counts, skipped: plan.skipped };
+}
+
+/** How old a class list may get before a teacher's launch quietly syncs it again. */
+export const QUIET_SYNC_HOURS = 24;
+
+/** Whether a class list last synced at `syncedAt` (never, if null) is due again. */
+export function rosterIsStale(syncedAt: Date | null, now: Date = new Date()): boolean {
+  return !syncedAt || now.getTime() - syncedAt.getTime() >= QUIET_SYNC_HOURS * 3_600_000;
+}
+
+/**
+ * A teacher's launch: sync the class list if it's more than a day old. Null
+ * when nothing was due or the teacher can't sync it. Run after the response,
+ * so a slow or refused Canvas never holds up or fails a launch.
+ */
+export async function syncIfStale(
+  db: Db,
+  userId: string,
+  courseId: string,
+  now: Date = new Date(),
+  deps: ServiceDeps = {},
+): Promise<SyncResult | null> {
+  const [course] = await db.query<{ synced_at: Date | null }>("select canvas_synced_at as synced_at from courses where id = $1", [courseId]);
+  if (!course || !rosterIsStale(course.synced_at, now)) return null;
+  const actor = await loadActor(db, userId);
+  if (!actor?.isStaff) return null;
+  return syncLtiRoster(db, actor, courseId, deps);
 }

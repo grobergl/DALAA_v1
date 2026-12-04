@@ -94,7 +94,7 @@ export async function signInFromLaunch(db: Db, claims: LaunchClaims): Promise<Si
     }
     const userId = await findOrCreateUser(tx, institutionId, loginId, email, name);
     courseId ??= await createLtiCourse(tx, claims, userId);
-    // Where "Sync with Canvas" reads the class list (src/lti/roster.ts) and grades find
+    // Where the class list sync reads it (src/lti/roster.ts) and grades find
     // the gradebook (AGS lineitems); the latest launch wins, a launch without one keeps the last.
     if (claims.nrps || claims.ags?.lineItems) {
       await tx.query(

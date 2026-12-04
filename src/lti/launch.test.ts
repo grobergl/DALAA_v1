@@ -14,6 +14,8 @@ const h = vi.hoisted(() => ({
   db: undefined as Db | undefined,
   keys: undefined as JWTVerifyGetKey | undefined,
   jar: new Map<string, { value: string; options: unknown }>(),
+  // Work the route schedules for after the response (the quiet class list sync).
+  after: [] as (() => unknown)[],
 }));
 vi.mock("@/db/client", () => ({ db: () => h.db }));
 vi.mock("next/headers", () => ({
@@ -21,6 +23,10 @@ vi.mock("next/headers", () => ({
     get: (name: string) => h.jar.get(name),
     set: (name: string, value: string, options: unknown) => h.jar.set(name, { value, options }),
   }),
+}));
+vi.mock("next/server", async (original) => ({
+  ...(await original<typeof import("next/server")>()),
+  after: (task: () => unknown) => h.after.push(task),
 }));
 vi.mock("./validate", async (original) => ({
   ...(await original<typeof import("./validate")>()),
@@ -77,7 +83,10 @@ describe("LTI launch sign-in", () => {
     ({ POST } = await import("@/app/api/lti/launch/route"));
   });
 
-  beforeEach(() => h.jar.clear());
+  beforeEach(() => {
+    h.jar.clear();
+    h.after = [];
+  });
 
   /** A full launch through the route: login, signed id_token, form POST. */
   async function launch(opts: {
@@ -166,6 +175,8 @@ describe("LTI launch sign-in", () => {
     expect(signedInAs()).toBe(user.id);
     // Staff for that course without the allowlist (D-020), but not admin.
     expect(await loadActor(db, user.id)).toMatchObject({ isStaff: true, isAdmin: false });
+    // A teacher's launch schedules the quiet class list sync for after the response.
+    expect(h.after).toHaveLength(1);
   });
 
   it("a relaunch finds the same course and account", async () => {
@@ -186,6 +197,8 @@ describe("LTI launch sign-in", () => {
     const [m] = await db.query("select role from course_members where user_id = $1", [user.id]);
     expect(m).toEqual({ role: "student" });
     expect(await loadActor(db, user.id)).toMatchObject({ isStaff: false });
+    // A student's launch never syncs the class list.
+    expect(h.after).toHaveLength(0);
   });
 
   it("marks Canvas's Student View user (TestUser role) on the membership, and only it", async () => {
