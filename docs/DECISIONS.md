@@ -968,6 +968,14 @@ its best if we handle keys and they handle budget").* Supersedes D-049's
   first while it's still enabled; picking arrives with department budgets.
 - **The AI ledger records the model that answered**, read from the Gateway's
   routing, so a backup's answer and cost are booked to the backup.
+- **Laid out like MakeTheCase's Models list** (Nathan, 2026-12-04: "he had a
+  lot listed. lets copy that format"): one table per purpose (Chat · Grading
+  switch), On / All models, a search and display panel (search, provider,
+  columns, test the models shown), sortable headers, provider and release
+  date, the #1 row tinted, an on/off switch, a Test button coloured by its
+  last result and the failure under its row. It starts with a list of 15
+  current models from the major providers, off and out of the order
+  (migration `ai_models_starter`), so nothing changes until one is ranked.
 
 ### D-055 · A Study Chat says what students do in it; its scenario speaks of "the AI"
 *2026-12-04, Dr. Sampson's proposal "Study Chat: what students do, and what the chat is for" (items 1, 3 and 4); Nathan: "lets move forward with his chat proposals". The Learning ↔ Assessment slider (item 2) is still to discuss.*
