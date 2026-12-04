@@ -63,8 +63,8 @@ type ToolScreens = {
   conversation?: (db: Db, attemptId: string) => Promise<ConversationText>;
   /** The kind of activity its settings make it, for lists; NULL when it has none yet. */
   kind?: (settings: Record<string, unknown>) => ActivityKind | null;
-  /** Every kind a new activity of this tool can be, for the Help tab's "Kinds of activities". */
-  kinds?: () => readonly KindGuide[];
+  /** Every kind a new activity of this tool can be, for the Help tab's "Kinds of activities" in a course. */
+  kinds?: (courseId: string) => readonly KindGuide[];
   /**
    * What every new activity of this tool in a course starts with (Setup →
    * Activity defaults, D-050): the form's fields for the stored part, and

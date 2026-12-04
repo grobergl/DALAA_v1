@@ -8,8 +8,8 @@ describe("studyChatKind", () => {
     expect(studyChatKind({ mode: "pitch" })?.label).toBe("Argue");
     expect(studyChatKind({ mode: "apply" })?.label).toBe("Apply");
     expect(studyChatKind({ mode: "case-chat" })?.label).toBe("Apply");
-    expect(studyChatKind({ mode: "explain" })?.label).toBe("Explain / teach back");
-    expect(studyChatKind({ mode: "socratic" })?.label).toBe("Question");
+    expect(studyChatKind({ mode: "explain" })?.label).toBe("Teach it back");
+    expect(studyChatKind({ mode: "socratic" })?.label).toBe("Socratic questions");
   });
 
   it("uses the same icon as the wizard's type card", () => {
@@ -26,13 +26,13 @@ describe("studyChatKind", () => {
 
 describe("studyChatKinds", () => {
   it("lists each kind a new chat can be, with every offered mode once, and never Defend (D-048)", () => {
-    const kinds = studyChatKinds();
+    const kinds = studyChatKinds("c1");
     const styles = kinds.flatMap((k) => k.styles.map((s) => s.label));
     expect(styles.sort()).toEqual(OFFERED_MODES.map((m) => MODES[m].label).sort());
     expect(kinds.map((k) => k.label)).not.toContain("Defend their work");
     expect(kinds.find((k) => k.label === "Argue")?.styles).toEqual([
-      { label: MODES.debate.label, description: MODES.debate.description },
-      { label: MODES.pitch.label, description: MODES.pitch.description },
+      { label: MODES.debate.label, description: MODES.debate.description, example: MODES.debate.example, create: "/courses/c1/activities/new/study-chat?step=materials&kind=debate" },
+      { label: MODES.pitch.label, description: MODES.pitch.description, example: MODES.pitch.example, create: "/courses/c1/activities/new/study-chat?step=materials&kind=pitch" },
     ]);
   });
 });

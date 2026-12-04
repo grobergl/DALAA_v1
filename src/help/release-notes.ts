@@ -11,6 +11,8 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
     date: "2026-12-04",
     changes: [
+      "Help → Kinds of activities now gives an example of every kind of Study Chat, with \"Create a chat like this\" under each: it starts a new chat in this course with that kind already picked.",
+      "Two kinds of Study Chat now go by one name everywhere: \"Teach it back\" (was \"Explain / teach back\") and \"Socratic questions\" (was \"Question\" or \"Socratic\"). Nothing about how they work changed.",
       "Study Chat step 2 now asks \"What will students do in this chat?\" and the box starts \"In this chat, students will…\", since a chat is something students do. Students see it as \"In this chat, you'll…\". Goals you already wrote stay as they are.",
       "When DALAA drafts a chat's Situation, it now writes it about the AI (\"The AI is a curious beginner…\") instead of \"You are…\", so it doesn't read as if it's about you. Students never see the Situation.",
       "Paying for AI with your own OpenRouter key is now an option the DALAA team turns on when you need it. If you already use your own key, nothing changes. Otherwise DALAA preferences just shows your DALAA credit: there's nothing to set up.",

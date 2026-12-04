@@ -7,14 +7,16 @@ import { afterPublishPath, keepPicker, PICKER_PARAM, pickerRequest } from "@/lti
 import type { CreateScreenProps } from "@/tools/screens";
 import { MaterialsPickForm } from "./materials-form";
 import { pickRows } from "./picks";
-import { materialsFromQuery } from "./query";
+import { chosenKind, keepKind, KIND_PARAM, materialsFromQuery } from "./query";
+import { styleLabel } from "./types";
 import { WizardShell, type SavedStepProps } from "./shell";
 import { setupPath } from "./steps";
 
 /** Wizard step 1: tick the course's materials (saved, and the Canvas course's Pages and Files) the activity uses. */
 export async function MaterialsStep({ actor, course, searchParams }: CreateScreenProps) {
   const addToCanvas = pickerRequest(searchParams[PICKER_PARAM]);
-  const here = keepPicker(`/courses/${course.id}/activities/new/study-chat?step=materials`, addToCanvas);
+  const kind = chosenKind(searchParams[KIND_PARAM]);
+  const here = keepKind(keepPicker(`/courses/${course.id}/activities/new/study-chat?step=materials`, addToCanvas), kind);
   const { rows, canvas } = await loadMaterialRows(db(), actor, course.id);
   const ticked = materialsFromQuery(searchParams);
   const picks = pickRows(rows, course.id, ticked);
@@ -26,8 +28,10 @@ export async function MaterialsStep({ actor, course, searchParams }: CreateScree
       note={
         <p>
           Tick the readings students study (<span className="font-bold">Students + AI</span>) and any notes only the AI should
-          use, like a teaching note or answer key (<span className="font-bold">AI only</span>). I&apos;ll suggest what students could do in the chat
-          from them next.
+          use, like a teaching note or answer key (<span className="font-bold">AI only</span>).{" "}
+          {kind
+            ? `You chose ${styleLabel(kind)}; next I'll suggest what students do in it.`
+            : "I'll suggest what students could do in the chat from them next."}
         </p>
       }
     >
@@ -47,6 +51,7 @@ export async function MaterialsStep({ actor, course, searchParams }: CreateScree
         addToCanvas={addToCanvas}
         rows={picks}
         back={afterPublishPath(course.id, addToCanvas)}
+        kind={kind}
       />
     </WizardShell>
   );

@@ -29,6 +29,8 @@ export type Mode = {
   description: string;
   /** The same, said to the student (their "How it works"): starts lowercase, after the label. */
   you: string;
+  /** One made-up chat of this kind, so a teacher can picture it (Help's "Kinds of activities", D-055). */
+  example: string;
   /** No new chats of this mode (D-048); activities that already have it keep working. */
   retired?: true;
   /** Tells the drafting model what kind of chat to set up, and the chat model what kind it's in. Never shown to students. */
@@ -49,6 +51,7 @@ export const MODES: Readonly<Record<ModeSlug, Mode>> = {
     label: "Teach it back",
     description: "Students explain the idea to a curious beginner who keeps asking \"why?\"",
     you: "explain the idea to a curious beginner who keeps asking \"why?\"",
+    example: "A student explains opportunity cost to a curious first-year, who keeps asking why a free concert still costs something.",
     promptSeed:
       "The student explains the material to someone who has never heard of it (the Feynman technique). " +
       "The AI plays that beginner: it asks naive but pointed questions where the explanation is vague, " +
@@ -65,6 +68,7 @@ export const MODES: Readonly<Record<ModeSlug, Mode>> = {
     label: "Solve a new problem",
     description: "Students use the idea on a situation the reading doesn't cover",
     you: "use the idea on a situation the reading doesn't cover",
+    example: "After a reading on supply and demand, a student predicts what happens to rents when a new campus opens nearby.",
     promptSeed:
       "The AI presents a new situation the material doesn't cover directly and asks the student to apply " +
       "its concepts to it, pressing for the reasoning behind each step.",
@@ -80,6 +84,7 @@ export const MODES: Readonly<Record<ModeSlug, Mode>> = {
     label: "Liken to me",
     description: "Students connect the idea to their own life",
     you: "connect the idea to your own life",
+    example: "A student describes a choice they made last week and uses sunk-cost thinking to explain it.",
     promptSeed:
       "The AI helps the student connect the material to their own experience: it asks for a specific " +
       "example from their life, then how the ideas explain or change it.",
@@ -95,6 +100,7 @@ export const MODES: Readonly<Record<ModeSlug, Mode>> = {
     label: "Case chat",
     description: "Students question a character from the case to uncover the facts, then recommend what to do",
     you: "question a character from the case to uncover the facts, then recommend what to do",
+    example: "A student questions the store manager from a case to find out why sales fell, then recommends what to do.",
     promptSeed:
       "The AI plays the protagonist of the case. It answers from that person's point of view and reveals " +
       "facts only when asked good questions. The student uncovers the key facts, then recommends a course of action.",
@@ -110,6 +116,7 @@ export const MODES: Readonly<Record<ModeSlug, Mode>> = {
     label: "Debate",
     description: "Students take a side and answer the other side's strongest arguments, one at a time",
     you: "take a side and answer the other side's strongest arguments, one at a time",
+    example: "A student argues for a four-day work week while the AI argues against it, one point at a time.",
     promptSeed:
       "The student takes a position on the question. The AI argues the other side with the strongest " +
       "counter-arguments it can, one at a time, and the student must answer each.",
@@ -125,6 +132,7 @@ export const MODES: Readonly<Record<ModeSlug, Mode>> = {
     label: "Pitch",
     description: "Students pitch an idea and answer a decision-maker's tough questions",
     you: "pitch an idea and answer a decision-maker's tough questions",
+    example: "A student pitches a campus recycling program to a skeptical dean who asks about cost and evidence.",
     promptSeed:
       "The student pitches an idea based on the material. The AI plays the decision-maker hearing the " +
       "pitch and asks the hard questions a real one would: cost, risk, evidence, alternatives.",
@@ -140,6 +148,7 @@ export const MODES: Readonly<Record<ModeSlug, Mode>> = {
     label: "Interview",
     description: "Students interview someone to find out what they need",
     you: "interview someone to find out what they need",
+    example: "A student interviews a small-business owner to find out what they need from a new app.",
     promptSeed:
       "The student practices an interview (for example, a discovery interview with a client). The AI plays " +
       "the interviewee: it shares information in answer to good open questions and stays vague when " +
@@ -156,6 +165,7 @@ export const MODES: Readonly<Record<ModeSlug, Mode>> = {
     label: "Roleplay",
     description: "Students handle a hard conversation (a negotiation, a complaint, giving feedback)",
     you: "handle a hard conversation (a negotiation, a complaint, giving feedback)",
+    example: "A student gives hard feedback to a teammate who keeps missing deadlines.",
     promptSeed:
       "The AI plays a character in a realistic situation from the material (a difficult conversation, a " +
       "negotiation, a customer problem). The student practices handling it well.",
@@ -171,6 +181,7 @@ export const MODES: Readonly<Record<ModeSlug, Mode>> = {
     label: "Liken to us",
     description: "Students apply a passage to life today",
     you: "apply a passage to life today",
+    example: "A student explains what a passage teaches about forgiveness and how it applies to a roommate conflict today.",
     promptSeed:
       "The student applies a passage of scripture to our lives today. The AI asks what the passage says, " +
       "what principle it teaches, and how that principle applies to a present-day situation, respectfully " +
@@ -184,9 +195,10 @@ export const MODES: Readonly<Record<ModeSlug, Mode>> = {
   },
   socratic: {
     slug: "socratic",
-    label: "Socratic",
+    label: "Socratic questions",
     description: "Students answer probing questions until they've reasoned it through themselves (no answers given)",
     you: "answer probing questions until you've reasoned it through yourself (no answers given)",
+    example: "A student says rent control helps renters, and the AI keeps asking how they know until they've weighed the evidence.",
     promptSeed:
       "The AI uses Socratic questioning: it asks the student what they believe about the topic, then " +
       "questions the assumptions behind it, one question at a time, without giving answers.",
@@ -202,6 +214,7 @@ export const MODES: Readonly<Record<ModeSlug, Mode>> = {
     label: "Defend",
     description: "Students add their own paper, code or plan, then answer an examiner's questions about it",
     you: "add your own paper, code or plan, then answer an examiner's questions about it",
+    example: "A student adds their research paper and answers an examiner's questions about why they chose their method.",
     retired: true,
     promptSeed:
       "The student has added their own work. The AI is an examiner who has read it closely and questions the student " +

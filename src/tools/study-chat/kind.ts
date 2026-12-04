@@ -9,6 +9,7 @@
 
 import type { ActivityKind, KindGuide } from "../kind";
 import { MODE_SLUGS, MODES, type ModeSlug } from "./modes";
+import { newChatOfKindPath } from "./wizard/query";
 import { groupOf, pickerGroups } from "./wizard/types";
 
 export function studyChatKind(settings: Record<string, unknown>): ActivityKind | null {
@@ -21,13 +22,16 @@ export function studyChatKind(settings: Record<string, unknown>): ActivityKind |
 /**
  * Every kind a new Study Chat can be, with its styles, for the Help tab's
  * "Kinds of activities": the wizard's own groups and the modes' own wording
- * (never a second copy). Retired modes (Defend, D-048) aren't listed.
+ * (never a second copy), each style with an example and a link that starts
+ * a chat of it in `courseId` (D-055). Retired modes (Defend, D-048) aren't listed.
  */
-export function studyChatKinds(): KindGuide[] {
+export function studyChatKinds(courseId: string): KindGuide[] {
   return pickerGroups().map((g) => ({
     label: g.label,
     icon: g.icon,
     ai: g.ai,
-    styles: g.modes.filter((m) => !MODES[m].retired).map((m) => ({ label: MODES[m].label, description: MODES[m].description })),
+    styles: g.modes
+      .filter((m) => !MODES[m].retired)
+      .map((m) => ({ label: MODES[m].label, description: MODES[m].description, example: MODES[m].example, create: newChatOfKindPath(courseId, m) })),
   }));
 }

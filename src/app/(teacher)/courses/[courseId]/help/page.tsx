@@ -45,7 +45,7 @@ export default async function HelpTabPage({ params, searchParams }: PageProps<"/
       <section id="kinds" className={`${section} scroll-mt-6`}>
         <h3 className="text-lg font-bold">Kinds of activities</h3>
         <p>What you can create with + Activity on the Activities tab, and what students do in each.</p>
-        <KindsOfActivities />
+        <KindsOfActivities courseId={course.id} />
       </section>
 
       <section className={section}>

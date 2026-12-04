@@ -983,6 +983,12 @@ its best if we handle keys and they handle budget").* Supersedes D-049's
   "What the AI does in the chat. Students don't see this." The chat prompt
   tells the AI that "the AI" in it means itself, so older second-person
   situations work the same.
-- **Kinds of Study Chat get a page in Help**, built from the wizard's own
-  definitions (`wizard/types.ts`, `modes.ts`), with one name per kind and
-  style (item 4; its own PR).
+- **Kinds of Study Chat in Help** (item 4): Help → Kinds of activities
+  already listed each kind and style from the wizard's own definitions; each
+  style now has an example (`modes.ts`) and "Create a chat like this", which
+  opens step 1 with `kind=<mode>` carried to step 2, where that kind is
+  picked instead of the suggestion.
+- **One name per kind** (Nathan, 2026-12-04: "Use the style names"): a kind
+  with one style goes by its style's name, so "Explain / teach back" is
+  "Teach it back" and "Question" / "Socratic" is "Socratic questions"
+  everywhere, students' screens included (`wizard/types.test.ts`).

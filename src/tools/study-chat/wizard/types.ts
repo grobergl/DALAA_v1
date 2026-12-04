@@ -3,6 +3,8 @@
  * student does (Nathan, 2026-11-13: a clear, MECE set). Each group holds one
  * or more modes (modes.ts): a mode keeps its own tested prompts, and the
  * settings store the mode, so grouping changes only what the teacher sees.
+ * A kind with one style goes by its style's name (D-055), so a chat has one
+ * name everywhere (types.test.ts).
  */
 
 import type { Icon } from "@phosphor-icons/react";
@@ -31,7 +33,7 @@ export type TypeGroup = {
 export const TYPE_GROUPS: readonly TypeGroup[] = [
   {
     key: "explain",
-    label: "Explain / teach back",
+    label: "Teach it back",
     ai: "The AI plays a curious beginner who keeps asking \"why?\" and \"what does that mean?\"",
     modes: ["explain"],
     icon: ChalkboardTeacher,
@@ -52,7 +54,7 @@ export const TYPE_GROUPS: readonly TypeGroup[] = [
   },
   {
     key: "question",
-    label: "Question",
+    label: "Socratic questions",
     ai: "The AI asks probing questions (\"how do you know?\") but never gives the answer.",
     modes: ["socratic"],
     icon: Question,
