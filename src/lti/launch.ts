@@ -23,6 +23,7 @@ import { setupPath } from "@/courses/setup-paths";
 import { studentHomePath, takePath } from "@/attempts/store";
 import { normalizeNetId } from "@/auth/admit";
 import { fillEmail } from "@/courses/students";
+import { canvasValue, resolveCourseDepartment } from "@/departments/departments";
 import type { Db } from "@/db/types";
 import { ACTIVITY_ID_FIELD, returnUrlAllowed, startDeepLink } from "./deep-link";
 import { deepLinkPath } from "./picker";
@@ -114,6 +115,8 @@ export async function signInFromLaunch(db: Db, claims: LaunchClaims): Promise<Si
          set role = excluded.role, status = 'active', student_view = excluded.student_view`,
       [courseId, userId, role, isStudentView(claims.roles)],
     );
+    // Which department pays for the course's AI (D-053): its Canvas sub-account's, else its teacher's.
+    await resolveCourseDepartment(tx, courseId, canvasValue(claims.custom.canvas_account_id));
 
     if (deepLinking) {
       return { ok: true as const, userId, courseId, role, path: deepLinkPath(courseId, await startDeepLink(tx, claims, userId, courseId)) };

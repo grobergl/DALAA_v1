@@ -53,6 +53,8 @@ export function canvasConfig(appUrl: string) {
       login_id: "$Canvas.user.loginId",
       canvas_course_id: "$Canvas.course.id",
       canvas_user_id: "$Canvas.user.id",
+      // The course's sub-account, so its course joins that department (D-053).
+      canvas_account_id: "$Canvas.account.id",
     },
     extensions: [
       {

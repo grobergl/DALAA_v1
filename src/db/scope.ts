@@ -28,7 +28,10 @@ export type Actor = {
   readonly displayName: string;
   /** On the staff allowlist right now — checked at every request, not cached. */
   readonly isStaff: boolean;
+  /** A super admin: a DALAA developer, from the staff allowlist (D-049, D-053). */
   readonly isAdmin: boolean;
+  /** The departments this person administers (D-053); none if absent. */
+  readonly departmentAdminOf?: readonly string[];
 };
 
 export function and(...parts: readonly Scope[]): Scope {
@@ -122,4 +125,15 @@ export function feedbackSentBy(actor: Actor, alias = "f"): Scope {
  */
 export function everythingForAdmin(actor: Actor): Scope {
   return actor.isAdmin ? MATCH_ALL : MATCH_NOTHING;
+}
+
+/**
+ * The admin portal's view (D-053): every department's rows for a super
+ * admin, only their own departments' for a department admin (`column` is a
+ * department id column, e.g. "c.department_id"), nothing for anyone else.
+ */
+export function departmentsForAdmin(actor: Actor, column: string): Scope {
+  if (actor.isAdmin) return MATCH_ALL;
+  const mine = actor.departmentAdminOf ?? [];
+  return mine.length ? { text: `${column} = any($1::uuid[])`, values: [mine] } : MATCH_NOTHING;
 }
