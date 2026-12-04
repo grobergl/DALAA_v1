@@ -82,6 +82,22 @@ describe("admin sign-in outside Canvas (D-047)", () => {
     }
   });
 
+  it("makes a super admin's account on their first sign-in, and nobody else's", async () => {
+    await allow("lucy@dalaa.test", true);
+    await allow("teacher@dalaa.test", false);
+    const { provider } = fakeProvider({ "lucy@dalaa.test": "right", "teacher@dalaa.test": "right" });
+    const first = await signInWithPassword(db, inst, { email: "lucy@dalaa.test", password: "right" }, provider);
+    expect(first).toMatchObject({ ok: true });
+    // The same account next time.
+    expect(await signInWithPassword(db, inst, { email: "lucy@dalaa.test", password: "right" }, provider)).toEqual(first);
+    // Wrong password: no account made.
+    await allow("late@dalaa.test", true);
+    expect(await signInWithPassword(db, inst, { email: "late@dalaa.test", password: "wrong" }, provider)).toMatchObject({ ok: false });
+    expect(await signInWithPassword(db, inst, { email: "teacher@dalaa.test", password: "right" }, provider)).toEqual({ ok: false, reason: "not-admin" });
+    const made = (await db.query<{ external_id: string }>("select external_id from users order by external_id")).map((r) => r.external_id);
+    expect(made).toEqual(["lucy@dalaa.test"]);
+  });
+
   it("lets a department admin in, who is on no allowlist (D-053)", async () => {
     const id = await user("chair@byu.test");
     const [{ id: dept }] = await db.query<{ id: string }>(

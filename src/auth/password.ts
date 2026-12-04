@@ -2,9 +2,10 @@
  * Admin sign-in outside Canvas (D-047). Everyone else arrives through an LTI
  * launch; this is only so the DALAA team can reach Settings and the feedback
  * inbox without opening Canvas. Supabase Auth proves the email and password
- * belong together; the account must already exist and be an admin on the
- * allowlist. Nobody can create an account or set a password here: an admin's
- * password is set in Supabase.
+ * belong together; the account must be a super admin (on the allowlist as
+ * admin) or a department admin. A super admin added by email who has never
+ * opened DALAA from Canvas gets their account on this first sign-in.
+ * Nobody can set a password here: it's set in Supabase.
  */
 
 import { timingSafeEqual } from "node:crypto";
@@ -61,9 +62,29 @@ export async function signInWithPassword(
       limit 2`,
     [institutionId, email],
   );
-  const owner = owners[0]?.external_id === email || owners.length === 1 ? owners[0] : undefined;
+  let owner = owners[0]?.external_id === email || owners.length === 1 ? owners[0] : undefined;
+  if (!owner && owners.length === 0) owner = await superAdminFirstSignIn(db, institutionId, email);
   const actor = owner ? await loadActor(db, owner.id) : null;
   // Super admins and department admins (D-053); a teacher alone is sent to Canvas.
   if (!actor || !can(actor).adminPortal) return { ok: false, reason: "not-admin" };
   return { ok: true, userId: actor.userId };
+}
+
+/**
+ * A super admin added by email (D-053) who has no DALAA account yet: make it
+ * now, its login ID their email. Only for an email on the allowlist as admin.
+ */
+async function superAdminFirstSignIn(db: Db, institutionId: string, email: string): Promise<{ id: string; external_id: string } | undefined> {
+  const [listed] = await db.query(
+    "select 1 from staff_allowlist where institution_id = $1 and external_id = $2 and is_admin",
+    [institutionId, email],
+  );
+  if (!listed) return undefined;
+  const [row] = await db.query<{ id: string; external_id: string }>(
+    `insert into users (institution_id, external_id, display_name, email) values ($1, $2, $2, $2)
+     on conflict (institution_id, external_id) do update set external_id = excluded.external_id
+     returning id, external_id`,
+    [institutionId, email],
+  );
+  return row;
 }
