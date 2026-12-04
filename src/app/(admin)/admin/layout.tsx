@@ -25,8 +25,8 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
   const tabs: Tab[] = access.superAdmin
     ? [
         { href: "/admin", label: "Overview", exact: true },
-        { href: "/admin/departments", label: "Departments" },
-        { href: "/admin/teachers", label: "Teachers" },
+        // Teachers are inside their departments (Nathan, 2026-12-04); a teacher's own page is under /admin/teachers.
+        { href: "/admin/departments", label: "Departments & teachers", also: ["/admin/teachers"] },
         { href: "/admin/courses", label: "Courses" },
         { href: "/admin/models", label: "Models" },
         { href: "/admin/team", label: "Team" },

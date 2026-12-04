@@ -15,6 +15,7 @@
 import { can } from "@/auth/access";
 import { and, departmentsForAdmin, type Actor } from "@/db/scope";
 import type { Db } from "@/db/types";
+import { isSampleDepartment } from "./samples";
 
 /** A name or Canvas sub-account another department already has, in words. */
 function friendly(error: unknown): unknown {
@@ -41,6 +42,10 @@ export type Department = {
   teachers: number;
   admins: number;
   courses: number;
+  /** Its admins' names, for the list (D-053). */
+  adminNames: string[];
+  /** One of the sample departments (samples.ts). */
+  sample: boolean;
 };
 
 export type MemberRole = "admin" | "teacher";
@@ -61,8 +66,12 @@ export async function listDepartments(db: Db, actor: Actor): Promise<Department[
     teachers: number;
     admins: number;
     courses: number;
+    admin_names: string[] | null;
   }>(
     `select d.id, d.name, d.canvas_account_id,
+            (select array_agg(u.display_name order by lower(u.display_name))
+               from department_members m join users u on u.id = m.user_id
+              where m.department_id = d.id and m.role = 'admin') as admin_names,
             (select count(*) from department_members m where m.department_id = d.id and m.role = 'teacher')::int as teachers,
             (select count(*) from department_members m where m.department_id = d.id and m.role = 'admin')::int as admins,
             (select count(*) from courses c where c.department_id = d.id)::int as courses
@@ -78,6 +87,8 @@ export async function listDepartments(db: Db, actor: Actor): Promise<Department[
     teachers: r.teachers,
     admins: r.admins,
     courses: r.courses,
+    adminNames: r.admin_names ?? [],
+    sample: isSampleDepartment(r.name),
   }));
 }
 

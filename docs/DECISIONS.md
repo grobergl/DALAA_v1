@@ -950,6 +950,13 @@ its best if we handle keys and they handle budget").* Supersedes D-049's
   read-only, following agent-team-kit's IMPERSONATION-SPEC. An authenticator
   app second step comes before real departments join. Security and privacy
   get a full audit before any guardrail claims.
+- **One "Departments & teachers" tab** (Nathan, 2026-12-04: "departments and
+  teachers should be combined"): each department opens to show its admins
+  and its teachers (with their spending, for super admins); teachers in no
+  department are listed below. `/admin/teachers` redirects there; a
+  teacher's own page stays. Three sample departments (migration
+  `sample_departments`, every row marked "Sample") fill it until a super
+  admin presses "Remove the sample departments" (`src/departments/samples.ts`).
 
 ### D-054 · DALAA's AI stays on the Vercel AI Gateway, with a ranked model list set in /admin
 *2026-12-04, Nathan: make the admin panel like MakeTheCase's ("the open router stuff, model costs"), then "can we do the same functions with vercel ai gateway instead of openrouter?" Yes; kept the Gateway.*

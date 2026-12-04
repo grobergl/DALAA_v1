@@ -31,7 +31,7 @@ export async function ownKeyAction(form: FormData): Promise<void> {
   const actor = await requireActor();
   const userId = String(form.get("userId"));
   const allowed = form.get("allowed") === "1";
-  const backTo = form.get("from") === "list" ? "/admin/teachers" : `/admin/teachers/${userId}`;
+  const backTo = form.get("from") === "list" ? "/admin/departments" : `/admin/teachers/${userId}`;
   await back(
     backTo,
     () => setOwnKeyAllowed(db(), actor, userId, allowed),
