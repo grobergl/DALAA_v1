@@ -6,6 +6,7 @@
  * - departments named "Sample: …"
  * - people whose login ID is "sample.…@example.edu" (a reserved domain, so never a real person)
  * - courses whose Canvas id starts "sample-"
+ * - AI calls with purpose "sample" (made-up spending for the budget bars)
  * The sample teachers are on the staff allowlist (never as admins) so View
  * as works on them; those entries go with them.
  */
@@ -44,6 +45,7 @@ export async function sampleCounts(db: Db): Promise<SampleCounts> {
  */
 export async function deleteSamples(db: Db): Promise<void> {
   await db.transaction(async (tx) => {
+    await tx.query("delete from ai_calls where purpose = 'sample'");
     await tx.query("delete from courses where canvas_course_id like $1", [SAMPLE_COURSE]);
     await tx.query("delete from departments where name like $1", [SAMPLE_DEPARTMENT]);
     await tx.query("delete from staff_allowlist where external_id like $1 and not is_admin", [SAMPLE_LOGIN]);

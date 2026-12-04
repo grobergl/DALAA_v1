@@ -56,6 +56,8 @@ Still-open questions are in *Open*, after the list.
 | D-052 | No Class list to sync: the class list syncs quietly on a teacher's launch | current |
 | D-053 | Departments fund AI; DALAA holds the keys; super admins, department admins, teachers | current |
 | D-054 | DALAA's AI stays on the Vercel AI Gateway, with a ranked model list set in /admin | current |
+| D-055 | A Study Chat says what students do in it; its scenario speaks of "the AI" | current |
+| D-056 | Departments set their own AI budgets and models; super admins budget courses with no department | current |
 
 ---
 
@@ -1007,3 +1009,10 @@ its best if we handle keys and they handle budget").* Supersedes D-049's
   with one style goes by its style's name, so "Explain / teach back" is
   "Teach it back" and "Question" / "Socratic" is "Socratic questions"
   everywhere, students' screens included (`wizard/types.test.ts`).
+
+### D-056 · Departments set their own AI budgets and models; super admins budget courses with no department
+*2026-12-04, Nathan: "the super admins don't really care how much departments spend. It's up to them"; "department admins should still be able to control model selection"; "courses without a department still get a budget set by super admins"; "if a teacher is not an admin they should not get a view into the admin portal".* Supersedes D-053's budget line and, for any course with a budget, D-049's per-teacher credit and weekly cap.
+- **A department's admins own its budget:** a term budget (dollars, start and end dates, a warning level, default 80%) and, if they like, a limit for any of its courses inside it, counted in the department's dates. They also pick the department's chat and grading models from those the DALAA team has turned on (`src/departments/models.ts`); a pick that's later turned off falls back to DALAA's default.
+- **Super admins** create departments, name their admins, move courses, run the model list and keys, and set the budget (with its own dates) of each course that has no department. They can change a department's budget too, but nothing asks them to.
+- **Warn only.** Spending is what DALAA paid for the courses within the dates; unknown costs are counted as calls and reported. Near or over, the course's teachers see a notice naming the department's admin (or the DALAA team) and AI keeps working; a pause by hand is still the only stop. Every change is logged in `budget_changes`.
+- **The admin portal is for super admins and department admins only;** a teacher who isn't a department admin gets a 404. Its tabs are Overview · Departments · Models · Team · Settings: a department opens to its admins and its courses with their teachers, each with a budget bar; courses with no department are listed below with their budgets. View as there is for department admins; a teacher's own page keeps it for support.

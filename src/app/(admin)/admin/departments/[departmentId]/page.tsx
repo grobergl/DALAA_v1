@@ -8,10 +8,16 @@ import { readableLoginId } from "@/auth/readable-id";
 import { Button, inputStyles, PageHeader } from "@/components/ui";
 import { ViewAsButton } from "@/components/view-as-button";
 import { db } from "@/db/client";
+import { currentDefaultModels } from "@/ai/models";
+import { usd } from "@/ai/usage";
+import { departmentBudgets } from "@/departments/budget";
 import { getDepartment, type Member, type MemberRole } from "@/departments/departments";
+import { pickableModels } from "@/departments/models";
 import { Panel } from "@/results/insights-charts";
 import { Notices } from "../../notices";
-import { addMemberAction, removeCourseAction, removeMemberAction, updateDepartmentAction } from "../actions";
+import { addMemberAction, removeCourseAction, removeMemberAction, setModelsAction, updateDepartmentAction } from "../actions";
+import { BudgetBar } from "../budget-bar";
+import { CourseBudgetForm, DepartmentBudgetForm } from "../budget-forms";
 
 export const metadata: Metadata = { title: "Department" };
 
@@ -91,6 +97,59 @@ function AddPerson({ departmentId, role, label, placeholder }: { departmentId: s
   );
 }
 
+type ModelOption = { model_id: string; name: string; in_per_m: string | null; out_per_m: string | null };
+
+const price = (v: string | null) => (v === null ? "?" : `$${Number(v).toFixed(2)}`);
+
+/**
+ * The department's chat and grading models (D-056): its admins pick from the
+ * models the DALAA team has turned on, or DALAA's default. A pick that's
+ * since been turned off is said so; its courses are on the default meanwhile.
+ */
+function ModelPicks({
+  departmentId,
+  picks,
+  options,
+  defaults,
+}: {
+  departmentId: string;
+  picks: { chat: string | null; grader: string | null };
+  options: { chat: ModelOption[]; grader: ModelOption[] };
+  defaults: { chat: string; grader: string };
+}) {
+  const rows = [
+    { key: "chat", label: "Chat (what students talk to)" },
+    { key: "grader", label: "Grading and drafting" },
+  ] as const;
+  return (
+    <form action={setModelsAction} className="flex flex-col gap-3">
+      <input type="hidden" name="departmentId" value={departmentId} />
+      {rows.map(({ key, label }) => {
+        const pick = picks[key];
+        const off = pick !== null && !options[key].some((m) => m.model_id === pick);
+        const defaultName = options[key].find((m) => m.model_id === defaults[key])?.name ?? defaults[key];
+        return (
+          <label key={key} className="flex flex-col gap-1">
+            <span className="text-sm font-bold">{label}</span>
+            <select name={key} defaultValue={off ? "" : (pick ?? "")} className={`${inputStyles} max-w-full`}>
+              <option value="">DALAA&apos;s default ({defaultName})</option>
+              {options[key].map((m) => (
+                <option key={m.model_id} value={m.model_id}>
+                  {m.name} · in {price(m.in_per_m)} · out {price(m.out_per_m)}
+                </option>
+              ))}
+            </select>
+            {off && <span className="text-sm text-warn-text">Your pick, {pick}, was turned off by the DALAA team; using DALAA&apos;s default.</span>}
+          </label>
+        );
+      })}
+      <Button variant="secondary" className="self-start">
+        Save models
+      </Button>
+    </form>
+  );
+}
+
 /**
  * One department (D-053): its admins, its teachers and the courses it pays
  * for. A department's admins add and remove teachers and courses; super
@@ -102,13 +161,21 @@ export default async function DepartmentPage({ params, searchParams }: PageProps
   const sp = await searchParams;
   const dept = await getDepartment(db(), actor, (await params).departmentId);
   if (!dept) notFound();
+  const [budgets, chatModels, graderModels, defaults] = await Promise.all([
+    departmentBudgets(db(), [dept.id]),
+    pickableModels(db(), "chat"),
+    pickableModels(db(), "grader"),
+    currentDefaultModels(db()),
+  ]);
+  const budget = budgets.get(dept.id)!;
+  const back = `/admin/departments/${dept.id}`;
 
   return (
     <>
       <div className="flex flex-col gap-1">
-        {(access.superAdmin || (actor.departmentAdminOf?.length ?? 0) > 1) && (
-          <Link href="/admin/departments" className="text-sm text-accent-text hover:underline">‹ Departments</Link>
-        )}
+        <Link href="/admin/departments" className="text-sm text-accent-text hover:underline">
+          ‹ {access.superAdmin || (actor.departmentAdminOf?.length ?? 0) > 1 ? "Departments" : "Your department"}
+        </Link>
         <PageHeader
           title={dept.name}
           description={
@@ -121,20 +188,43 @@ export default async function DepartmentPage({ params, searchParams }: PageProps
       <Notices sp={sp} />
 
       <div className="grid gap-4 lg:grid-cols-2">
+        <Panel
+          title="AI budget"
+          note="What this department will spend on AI this term. Warn only: when it's near or over, your teachers and you see a notice; AI keeps working."
+        >
+          <div className="flex flex-col gap-4">
+            <BudgetBar budget={budget} label={`${dept.name} budget`} />
+            {budget.unknownCostCalls > 0 && (
+              <p className="text-sm text-muted">{budget.unknownCostCalls} AI calls didn&apos;t report a cost yet and aren&apos;t in the total.</p>
+            )}
+            <DepartmentBudgetForm departmentId={dept.id} budget={budget} />
+          </div>
+        </Panel>
+        <Panel title="AI models" note="Which of DALAA's models this department's courses use. Prices are per million tokens, set by the AI providers.">
+          <ModelPicks
+            departmentId={dept.id}
+            picks={{ chat: dept.chatModel, grader: dept.graderModel }}
+            options={{ chat: chatModels, grader: graderModels }}
+            defaults={defaults}
+          />
+        </Panel>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-2">
         <Panel title="Teachers" note="Their courses are paid for by this department. Removing a teacher takes their courses out too.">
           <People
             departmentId={dept.id}
             role="teacher"
             people={dept.teachers}
             canChange
-            // Not a fellow admin of this department: View as only goes down (R3).
-            canView={(id) => id !== actor.userId && (access.superAdmin || !dept.admins.some((a) => a.userId === id))}
+            // View as in the admin portal is for department admins (D-056); a teacher's own page has it for support.
+            canView={() => false}
             empty="No teachers added by hand yet."
           >
             <AddPerson departmentId={dept.id} role="teacher" label="Add a teacher" placeholder="Login ID or email" />
           </People>
         </Panel>
-        <Panel title="Admins" note="They manage this department here: its teachers, courses and, soon, its budget.">
+        <Panel title="Admins" note="They manage this department here: its budget, its models, its teachers and its courses.">
           <People
             departmentId={dept.id}
             role="admin"
@@ -150,21 +240,37 @@ export default async function DepartmentPage({ params, searchParams }: PageProps
         </Panel>
       </div>
 
-      <Panel title={`Courses (${dept.courses.length})`} note="Every course this department pays for. A course you remove stays out until a teacher of it is added again.">
+      <Panel
+        title={`Courses (${dept.courses.length})`}
+        note="Every course this department pays for. A course can have its own limit inside the department's budget, in the same dates. A course you remove stays out until a teacher of it is added again."
+      >
         {dept.courses.length === 0 ? (
           <p className="text-muted">No courses yet. They appear when a teacher here opens DALAA from a course in Canvas.</p>
         ) : (
           <ul className="flex flex-col divide-y divide-border">
             {dept.courses.map((c) => (
-              <li key={c.courseId} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                <span className="min-w-0">
-                  <span className="font-bold">{c.title}</span>
-                  <span className="block text-sm text-muted">
-                    {[c.code, c.term, c.teachers].filter(Boolean).join(" · ")}
-                    {c.byHand ? " · added by hand" : null}
+              <li key={c.courseId} className="flex flex-col gap-2 py-3">
+                <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+                  <span className="min-w-0 flex-1 basis-64">
+                    <span className="font-bold">{c.title}</span>
+                    <span className="block text-sm text-muted">
+                      {[c.code, c.term, c.teachers].filter(Boolean).join(" · ")}
+                      {c.byHand ? " · added by hand" : null}
+                    </span>
                   </span>
-                </span>
-                <RemoveButton action={removeCourseAction} fields={{ departmentId: dept.id, courseId: c.courseId }} label="Remove" />
+                  {c.budget.limit !== null ? (
+                    <BudgetBar budget={c.budget} label={`${c.title} limit`} compact />
+                  ) : (
+                    <span className="text-sm text-muted">{usd(c.budget.spent)} spent · no course limit of its own</span>
+                  )}
+                  <RemoveButton action={removeCourseAction} fields={{ departmentId: dept.id, courseId: c.courseId }} label="Remove" />
+                </div>
+                <details className="text-sm">
+                  <summary className="cursor-pointer text-accent-text">{c.budget.limit === null ? "Give it its own limit" : "Change its limit"}</summary>
+                  <div className="pt-2">
+                    <CourseBudgetForm courseId={c.courseId} budget={c.budget} ownDates={false} back={back} />
+                  </div>
+                </details>
               </li>
             ))}
           </ul>

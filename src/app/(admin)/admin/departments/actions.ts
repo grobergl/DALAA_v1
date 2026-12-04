@@ -12,6 +12,8 @@ import {
   updateDepartment,
   type MemberRole,
 } from "@/departments/departments";
+import { setCourseBudget, setDepartmentBudget, type BudgetInput } from "@/departments/budget";
+import { setDepartmentModels } from "@/departments/models";
 import { removeSampleData } from "@/departments/samples";
 import { back } from "../back";
 
@@ -81,4 +83,43 @@ export async function removeCourseAction(form: FormData): Promise<void> {
 export async function removeSamplesAction(): Promise<void> {
   const actor = await requireActor();
   await back("/admin/departments", () => removeSampleData(db(), actor), "Sample departments removed.");
+}
+
+/** A budget form's fields: blank dollars mean no budget; blank dates and warning level mean none / the default. */
+function budgetInput(form: FormData): BudgetInput {
+  const usd = text(form, "usd").replace(/[$,\s]/g, "");
+  const warn = text(form, "warnPct").replace("%", "");
+  return {
+    usd: usd === "" ? null : Number(usd),
+    starts: text(form, "starts") || null,
+    ends: text(form, "ends") || null,
+    warnPct: warn === "" ? null : Number(warn),
+  };
+}
+
+export async function setDepartmentBudgetAction(form: FormData): Promise<void> {
+  const actor = await requireActor();
+  const id = text(form, "departmentId");
+  await back(page(id), () => setDepartmentBudget(db(), actor, id, budgetInput(form)), "Budget saved.");
+}
+
+/** Only back to an admin page, never anywhere a form says. */
+const backTo = (form: FormData) => {
+  const path = text(form, "back");
+  return /^\/admin\/departments(\/[0-9a-f-]{36})?$/.test(path) ? path : "/admin/departments";
+};
+
+export async function setCourseBudgetAction(form: FormData): Promise<void> {
+  const actor = await requireActor();
+  await back(backTo(form), () => setCourseBudget(db(), actor, text(form, "courseId"), budgetInput(form)), "Course budget saved.");
+}
+
+export async function setModelsAction(form: FormData): Promise<void> {
+  const actor = await requireActor();
+  const id = text(form, "departmentId");
+  await back(
+    page(id),
+    () => setDepartmentModels(db(), actor, id, { chat: text(form, "chat") || null, grader: text(form, "grader") || null }),
+    "Models saved.",
+  );
 }

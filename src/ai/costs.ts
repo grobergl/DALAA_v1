@@ -22,6 +22,8 @@ import {
   type Warning,
 } from "./billing";
 import { setupPath } from "@/courses/setup-paths";
+import type { AiNotice } from "@/components/ai-banner";
+import { courseBudgetNotice, type BudgetNotice } from "@/departments/budget";
 import { lastDays, spendSummary, type SpendSummary } from "./usage";
 
 export const COST_DAYS = 30;
@@ -140,20 +142,41 @@ export function warningMessage(w: Warning, c: Pick<CourseCosts, "account" | "cre
  * on every page.
  */
 export async function courseNotices(db: Db, actor: Actor, courseId: string, money: (n: number) => string, now = new Date()) {
-  const payerId = await payerFor(db, courseId);
-  if (payerId !== actor.userId) return { week: "", notices: [] };
   const week = weekWindow(now);
+  const weekKey = week.start.toISOString().slice(0, 10);
+  // A course with a budget (its own or its department's, D-056) is told about that, every teacher of it.
+  const budget = await courseBudgetNotice(db, courseId);
+  const budgetNotices: AiNotice[] = budget.notice ? [budgetMessage(budget.notice)] : [];
+  const payerId = await payerFor(db, courseId);
+  if (payerId !== actor.userId) return { week: weekKey, notices: budgetNotices };
   const [account, credit, weekUsd] = await Promise.all([aiAccount(db, payerId), balance(db, payerId), spendBetween(db, payerId, week.start, week.end)]);
   const ctx = { account, credit, weekUsd };
+  // With a budget, the teacher's own credit and weekly cap stop being what they're told; a pause and a broken key still are.
+  const own = warnings(account, credit, weekUsd).filter((w) => !budget.budgeted || w === "paused" || w === "key-failed");
   return {
-    week: week.start.toISOString().slice(0, 10),
-    notices: warnings(account, credit, weekUsd).map((w) => ({
-      id: w,
-      // A weekly limit is changed in DALAA preferences; so are the key and credit.
-      href: setupPath(courseId, w === "cap-warn" || w === "cap-over" ? "ai" : "preferences"),
-      ...warningMessage(w, ctx, money),
-    })),
+    week: weekKey,
+    notices: [
+      ...own.map((w) => ({
+        id: w,
+        // A weekly limit is changed in DALAA preferences; so are the key and credit.
+        href: setupPath(courseId, w === "cap-warn" || w === "cap-over" ? "ai" : "preferences"),
+        ...warningMessage(w, ctx, money),
+      })),
+      ...budgetNotices,
+    ],
   };
+}
+
+/** A budget notice in words (D-056): whose budget, how far along, and whom to ask. AI keeps working. */
+export function budgetMessage(n: BudgetNotice): AiNotice {
+  const whose = n.scope === "course" ? "This course" : "Your department";
+  const pct = Math.round(n.pct * 100);
+  const ask = n.askName ? `Ask ${n.askName}, your department's DALAA admin,` : "Ask the DALAA team";
+  const text =
+    n.state === "over"
+      ? `${whose} has spent its AI budget for the term (${pct}%). AI keeps working. ${ask} if it needs more.`
+      : `${whose} has used ${pct}% of its AI budget for the term. AI keeps working. ${ask} if it will need more.`;
+  return { id: `budget-${n.scope}-${n.state}`, text, tone: n.state === "over" ? "danger" : "warn", dismissible: true, href: null };
 }
 
 /** Messages a student may send in a course in 24 hours, unless the teacher sets another number (D-049). */
