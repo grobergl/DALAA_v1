@@ -11,6 +11,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
     date: "2026-12-04",
     changes: [
+      "If your department (or the DALAA team) sets an AI budget for your course, you'll see a notice when it's near or over, saying whom to ask. AI keeps working either way, and you don't have anything to set up.",
       "Help → Kinds of activities now gives an example of every kind of Study Chat, with \"Create a chat like this\" under each: it starts a new chat in this course with that kind already picked.",
       "Two kinds of Study Chat now go by one name everywhere: \"Teach it back\" (was \"Explain / teach back\") and \"Socratic questions\" (was \"Question\" or \"Socratic\"). Nothing about how they work changed.",
       "Study Chat step 2 now asks \"What will students do in this chat?\" and the box starts \"In this chat, students will…\", since a chat is something students do. Students see it as \"In this chat, you'll…\". Goals you already wrote stay as they are.",

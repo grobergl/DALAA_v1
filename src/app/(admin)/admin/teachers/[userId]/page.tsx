@@ -37,7 +37,7 @@ export default async function AdminTeacherPage({ params, searchParams }: PagePro
   return (
     <>
       <p className="text-sm">
-        <Link href="/admin/departments" className="text-accent-text hover:underline">← Departments &amp; teachers</Link>
+        <Link href="/admin/departments" className="text-accent-text hover:underline">← Departments</Link>
       </p>
       <PageHeader
         title={teacher.name}

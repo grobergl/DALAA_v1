@@ -15,6 +15,7 @@
 import { can } from "@/auth/access";
 import { and, departmentsForAdmin, type Actor } from "@/db/scope";
 import type { Db } from "@/db/types";
+import { courseBudgets, departmentBudgets, type Budget } from "./budget";
 import { isSampleDepartment } from "./samples";
 
 /** A name or Canvas sub-account another department already has, in words. */
@@ -46,6 +47,11 @@ export type Department = {
   adminNames: string[];
   /** One of the sample departments (samples.ts). */
   sample: boolean;
+  /** Its term budget and what it has spent (D-056). */
+  budget: Budget;
+  /** Its picks from DALAA's models; null = DALAA's default. */
+  chatModel: string | null;
+  graderModel: string | null;
 };
 
 export type MemberRole = "admin" | "teacher";
@@ -67,8 +73,10 @@ export async function listDepartments(db: Db, actor: Actor): Promise<Department[
     admins: number;
     courses: number;
     admin_names: string[] | null;
+    chat_model: string | null;
+    grader_model: string | null;
   }>(
-    `select d.id, d.name, d.canvas_account_id,
+    `select d.id, d.name, d.canvas_account_id, d.chat_model, d.grader_model,
             (select array_agg(u.display_name order by lower(u.display_name))
                from department_members m join users u on u.id = m.user_id
               where m.department_id = d.id and m.role = 'admin') as admin_names,
@@ -80,6 +88,7 @@ export async function listDepartments(db: Db, actor: Actor): Promise<Department[
       order by lower(d.name)`,
     where.values,
   );
+  const budgets = await departmentBudgets(db, rows.map((r) => r.id));
   return rows.map((r) => ({
     id: r.id,
     name: r.name,
@@ -89,6 +98,9 @@ export async function listDepartments(db: Db, actor: Actor): Promise<Department[
     courses: r.courses,
     adminNames: r.admin_names ?? [],
     sample: isSampleDepartment(r.name),
+    budget: budgets.get(r.id)!,
+    chatModel: r.chat_model,
+    graderModel: r.grader_model,
   }));
 }
 
@@ -297,14 +309,72 @@ export type DepartmentDetail = {
   canvasAccountId: string | null;
   admins: Member[];
   teachers: Member[];
-  courses: { courseId: string; code: string; title: string; term: string; teachers: string; byHand: boolean }[];
+  courses: DepartmentCourse[];
+  chatModel: string | null;
+  graderModel: string | null;
 };
+
+/** A course as the admin's department lists show it (D-056): its teachers, size and own budget. */
+export type DepartmentCourse = {
+  courseId: string;
+  code: string;
+  title: string;
+  term: string;
+  /** Its teachers' names, joined, for a line of text. */
+  teachers: string;
+  teacherList: { userId: string; name: string }[];
+  students: number;
+  byHand: boolean;
+  budget: Budget;
+};
+
+/** The courses matching `where` (on `c`), with their teachers, students and own budgets. */
+async function coursesWhere(db: Db, where: { text: string; values: unknown[] }): Promise<DepartmentCourse[]> {
+  const rows = await db.query<{
+    id: string;
+    code: string;
+    title: string;
+    term: string;
+    set_by: string | null;
+    teachers: { userId: string; name: string }[] | null;
+    students: number;
+  }>(
+    `select c.id, c.code, c.title, c.term, c.department_set_by as set_by,
+            (select json_agg(json_build_object('userId', u.id, 'name', u.display_name) order by u.display_name)
+               from course_members cm join users u on u.id = cm.user_id
+              where cm.course_id = c.id and cm.role = 'instructor' and cm.status = 'active') as teachers,
+            (select count(*) from course_members cm
+              where cm.course_id = c.id and cm.role = 'student' and cm.status = 'active')::int as students
+       from courses c
+      where ${where.text}
+      order by c.term desc, c.code, c.title`,
+    where.values,
+  );
+  const budgets = await courseBudgets(db, rows.map((r) => r.id));
+  return rows.map((c) => ({
+    courseId: c.id,
+    code: c.code,
+    title: c.title,
+    term: c.term,
+    teachers: (c.teachers ?? []).map((t) => t.name).join(", "),
+    teacherList: c.teachers ?? [],
+    students: c.students,
+    byHand: c.set_by === "admin",
+    budget: budgets.get(c.id)!,
+  }));
+}
+
+/** Courses in no department, for super admins (they set these courses' budgets, D-056). */
+export async function coursesWithoutDepartment(db: Db, actor: Actor): Promise<DepartmentCourse[]> {
+  if (!can(actor).superAdmin) return [];
+  return coursesWhere(db, { text: "c.institution_id = $1 and c.department_id is null", values: [actor.institutionId] });
+}
 
 /** One department with its people and courses, or null if this person can't manage it. */
 export async function getDepartment(db: Db, actor: Actor, departmentId: string): Promise<DepartmentDetail | null> {
   if (!UUID.test(departmentId) || !can(actor).manageDepartment(departmentId)) return null;
-  const [dept] = await db.query<{ id: string; name: string; canvas_account_id: string | null }>(
-    "select id, name, canvas_account_id from departments where id = $1 and institution_id = $2",
+  const [dept] = await db.query<{ id: string; name: string; canvas_account_id: string | null; chat_model: string | null; grader_model: string | null }>(
+    "select id, name, canvas_account_id, chat_model, grader_model from departments where id = $1 and institution_id = $2",
     [departmentId, actor.institutionId],
   );
   if (!dept) return null;
@@ -316,16 +386,7 @@ export async function getDepartment(db: Db, actor: Actor, departmentId: string):
         order by lower(u.display_name), u.external_id`,
       [departmentId],
     ),
-    db.query<{ id: string; code: string; title: string; term: string; teachers: string | null; set_by: string | null }>(
-      `select c.id, c.code, c.title, c.term, c.department_set_by as set_by,
-              (select string_agg(u.display_name, ', ' order by u.display_name)
-                 from course_members cm join users u on u.id = cm.user_id
-                where cm.course_id = c.id and cm.role = 'instructor' and cm.status = 'active') as teachers
-         from courses c
-        where c.department_id = $1
-        order by c.term desc, c.code, c.title`,
-      [departmentId],
-    ),
+    coursesWhere(db, { text: "c.department_id = $1", values: [departmentId] }),
   ]);
   const of = (role: MemberRole) =>
     members.filter((m) => m.role === role).map((m) => ({ userId: m.user_id, name: m.display_name, loginId: m.external_id }));
@@ -335,14 +396,9 @@ export async function getDepartment(db: Db, actor: Actor, departmentId: string):
     canvasAccountId: dept.canvas_account_id,
     admins: of("admin"),
     teachers: of("teacher"),
-    courses: courses.map((c) => ({
-      courseId: c.id,
-      code: c.code,
-      title: c.title,
-      term: c.term,
-      teachers: c.teachers ?? "",
-      byHand: c.set_by === "admin",
-    })),
+    courses,
+    chatModel: dept.chat_model,
+    graderModel: dept.grader_model,
   };
 }
 

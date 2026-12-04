@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useSyncExternalStore } from "react";
 
-/** `href`: where the teacher fixes it (DALAA preferences, or the course's AI and usage). */
-export type AiNotice = { id: string; text: string; tone: "warn" | "danger"; dismissible: boolean; href: string };
+/** `href`: where the teacher fixes it (DALAA preferences, or the course's AI and usage); none for a budget, which they don't set (D-056). */
+export type AiNotice = { id: string; text: string; tone: "warn" | "danger"; dismissible: boolean; href: string | null };
 
 const KEY = (id: string, week: string) => `dalaa-ai-notice:${id}:${week}`;
 const listeners = new Set<() => void>();
@@ -44,9 +44,11 @@ export function AiBanner({ notices, week }: { notices: readonly AiNotice[]; week
           }`}
         >
           <span className="min-w-0 flex-1">{n.text}</span>
-          <Link href={n.href} className="font-bold whitespace-nowrap underline">
-            {n.href.endsWith("/preferences") ? "DALAA preferences" : "AI and usage"}
-          </Link>
+          {n.href && (
+            <Link href={n.href} className="font-bold whitespace-nowrap underline">
+              {n.href.endsWith("/preferences") ? "DALAA preferences" : "AI and usage"}
+            </Link>
+          )}
           {n.dismissible && (
             <button
               type="button"

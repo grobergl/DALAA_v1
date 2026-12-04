@@ -26,8 +26,8 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
     ? [
         { href: "/admin", label: "Overview", exact: true },
         // Teachers are inside their departments (Nathan, 2026-12-04); a teacher's own page is under /admin/teachers.
-        { href: "/admin/departments", label: "Departments & teachers", also: ["/admin/teachers"] },
-        { href: "/admin/courses", label: "Courses" },
+        // Courses and teachers are inside their departments (D-056); a teacher's own page is under /admin/teachers.
+        { href: "/admin/departments", label: "Departments", also: ["/admin/teachers", "/admin/courses"] },
         { href: "/admin/models", label: "Models" },
         { href: "/admin/team", label: "Team" },
         { href: "/admin/settings", label: "Settings" },

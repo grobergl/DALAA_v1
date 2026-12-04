@@ -47,7 +47,11 @@ describe("the sample departments (Nathan, 2026-12-04)", () => {
     expect(await db.query("select 1 from staff_allowlist where external_id like 'sample.%' and is_admin")).toEqual([]);
     const teachers = await listTeachers(db, root, weekWindow(new Date()));
     expect(teachers.filter((t) => t.departments.length === 0).map((t) => t.name)).toEqual(["Sample · Olivia Brown"]);
-    expect(teachers.every((t) => t.weekUsd === 0 && t.balanceUsd === 0)).toBe(true);
+    // Their made-up spending is marked, so removing them takes it too.
+    const spending = await db.query<{ purpose: string; sample: boolean }>(
+      "select distinct a.purpose, c.canvas_course_id like 'sample-%' as sample from ai_calls a join courses c on c.id = a.course_id",
+    );
+    expect(spending).toEqual([{ purpose: "sample", sample: true }]);
   });
 
   it("are removed by a super admin, leaving every real department, person and course", async () => {
@@ -64,6 +68,7 @@ describe("the sample departments (Nathan, 2026-12-04)", () => {
     await removeSampleData(db, root);
 
     expect(await sampleCounts(db)).toEqual({ departments: 0, people: 0, courses: 0 });
+    expect(await db.query("select 1 from ai_calls where purpose = 'sample'")).toEqual([]);
     expect((await listDepartments(db, root)).map((d) => d.name)).toEqual(["Economics"]);
     const left = await db.query<{ id: string; department_id: string | null }>("select id, department_id from courses order by code");
     expect(left).toEqual([
