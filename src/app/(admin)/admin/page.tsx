@@ -70,7 +70,7 @@ export default async function AdminOverviewPage({ searchParams }: PageProps<"/ad
       {over && (
         <p role="alert" className="rounded-panel border border-danger bg-danger-soft px-4 py-3 font-bold text-danger">
           DALAA has paid {usd(day.usd)} in the last 24 hours, over the alert at {usd(alert)}.{" "}
-          <Link href="/admin/teachers" className="underline">See who</Link>
+          <Link href="/admin/departments" className="underline">See who</Link>
         </p>
       )}
 

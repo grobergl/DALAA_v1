@@ -12,6 +12,7 @@ import {
   updateDepartment,
   type MemberRole,
 } from "@/departments/departments";
+import { removeSampleData } from "@/departments/samples";
 import { back } from "../back";
 
 const text = (form: FormData, key: string) => String(form.get(key) ?? "").trim();
@@ -74,4 +75,10 @@ export async function removeCourseAction(form: FormData): Promise<void> {
   const actor = await requireActor();
   const id = text(form, "departmentId");
   await back(page(id), () => setCourseDepartment(db(), actor, text(form, "courseId"), null), "Course removed from this department.");
+}
+
+/** "Remove the sample departments": every sample row, never a real one (samples.ts). */
+export async function removeSamplesAction(): Promise<void> {
+  const actor = await requireActor();
+  await back("/admin/departments", () => removeSampleData(db(), actor), "Sample departments removed.");
 }
