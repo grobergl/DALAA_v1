@@ -202,7 +202,7 @@ describe("creating a Study Chat", () => {
     expect(guides.map((g) => g.id)).toEqual([key.content.id, map.content.id]);
 
     const sent = JSON.stringify(model.doGenerateCalls[0].prompt);
-    expect(sent).toContain(`they should be able to: ${goal}`);
+    expect(sent).toContain(`In this chat, students will: ${goal}`);
     expect(sent).toContain("about 10 to 15 minutes");
     expect(sent).toContain("The lease runs five years.");
     expect(sent).toContain("Two sides.");
@@ -244,7 +244,7 @@ describe("creating a Study Chat", () => {
     await db.query("update activities set settings = settings - 'goal' where id = $1", [result.activityId]);
     expect(await publishStudyChat(db, prof, result.activityId)).toEqual({
       ok: false,
-      reason: "Finish setting it up before you publish: “Goal” needs a valid value.",
+      reason: "Finish setting it up before you publish: “In this chat, students will…” needs a valid value.",
     });
 
     await db.query("update activities set settings = $2 where id = $1", [result.activityId, JSON.stringify(draft())]);
@@ -292,7 +292,7 @@ describe("creating a Study Chat", () => {
     expect(await saveStudyChat(db, prof, result.activityId, { ...draft(), goal: "x".repeat(1001), secret: true })).toEqual({
       ok: false,
       reason: "Some settings need fixing before you save.",
-      problems: ["“Goal” is too long.", "“Study Chat settings” needs a valid value."],
+      problems: ["“In this chat, students will…” is too long.", "“Study Chat settings” needs a valid value."],
     });
     expect((await getTaughtActivity(db, prof, result.activityId))?.settings).toEqual(draft());
 
@@ -301,7 +301,7 @@ describe("creating a Study Chat", () => {
     expect(await saveStudyChat(db, prof, result.activityId, { ...draft(), goal: "" })).toEqual({
       ok: false,
       reason: "Some settings need fixing before you save.",
-      problems: ["“Goal” can't be empty."],
+      problems: ["“In this chat, students will…” can't be empty."],
     });
   });
 

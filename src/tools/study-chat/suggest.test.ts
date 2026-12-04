@@ -91,6 +91,8 @@ describe("step 2 suggestions", () => {
     // The screen already says the opening; a goal that repeats it loses it.
     const repeats = answering({ goal: "When students finish, they should be able to defend opening now." });
     expect(await suggestGoalFor(db, repeats, {}, harbor, "debate", tweak)).toBe("Defend opening now.");
+    const repeatsNew = answering({ goal: "In this chat, students will… defend opening now." });
+    expect(await suggestGoalFor(db, repeatsNew, {}, harbor, "debate", tweak)).toBe("Defend opening now.");
     // An empty direction still asks for something.
     expect(goalPrompt(harbor, "debate", { current: "x", instruction: " " }).prompt).toContain("make it clearer and easier to assess");
   });

@@ -47,7 +47,8 @@ function settingsSchema(complete: boolean) {
       title: text(120).meta({ title: "Title", description: "A short name for the scenario." }),
       situation: text(4000).meta({
         title: "Situation",
-        description: "What the chat is about and how it unfolds, written for the AI that runs the chat.",
+        description: "What the AI does in the chat and how it unfolds, in the third person (\"The AI is…\"), for the AI that runs the chat.",
+        help: "What the AI does in the chat. Students don't see this.",
       }),
       opening: text(1000).meta({
         title: "Opening message",
@@ -120,8 +121,8 @@ function settingsSchema(complete: boolean) {
         help: "Before the chat, each student uploads or pastes their own paper, code or plan, and the chat is about their work. Leave it off when everyone works from the same readings.",
       }),
       goal: text(1000).meta({
-        title: "Goal",
-        description: "What students should be able to do after the chat, in one or two sentences.",
+        title: "In this chat, students will…",
+        description: "What students do and show in the chat, in one or two sentences, starting with a verb.",
       }),
       // Why the wizard suggested this type (suggest.ts), for the teacher's
       // wizard panel. The teacher's only: the student view and every prompt are

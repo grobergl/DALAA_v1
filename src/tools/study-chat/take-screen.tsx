@@ -142,8 +142,8 @@ function TaskCard({ view, hasContent, hasWork }: { view: ReturnType<typeof stude
     <section aria-label="Your task" className="flex flex-col gap-5 rounded-panel border border-accent bg-surface px-5 py-5 sm:px-6">
       <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
-        <h2 className="text-xs font-bold tracking-wide text-accent-text uppercase">Your goal</h2>
-        <p className="font-medium">By the end, you should be able to: {view.goal}</p>
+        <h2 className="text-xs font-bold tracking-wide text-accent-text uppercase">In this chat, you&apos;ll…</h2>
+        <p className="font-medium">{view.goal}</p>
       </div>
       </div>
       <div className="flex flex-col gap-4">

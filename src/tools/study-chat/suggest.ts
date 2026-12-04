@@ -33,7 +33,7 @@ export type TypeSuggestion = { mode: ModeSlug; reason: string | null; goal: stri
 
 const GOAL_FIELD = z
   .string()
-  .describe("One or two sentences that finish \"When students finish, they should be able to…\", starting with a verb, written for this kind of chat.");
+  .describe("One sentence that finishes \"In this chat, students will…\", starting with a verb, written for this kind of chat.");
 
 const Answer = z.object({
   types: z
@@ -49,8 +49,9 @@ const Answer = z.object({
 
 const GOAL_RULES = [
   "Rules for a goal:",
-  "- Write one or two sentences that finish \"When students finish, they should be able to…\". Start with a verb; don't repeat that opening.",
-  "- Make it something a student can show in this kind of chat: for an argument, defend a position; for teaching back, explain; for a case, recommend. Avoid \"understand\" and \"know\".",
+  "- Write one sentence that finishes \"In this chat, students will…\". Start with a verb; don't repeat that opening.",
+  "- It must read as the end of both \"In this chat, students will…\" (the teacher) and \"In this chat, you'll…\" (the student), so never name who does it: no \"they\", \"students\" or \"you\". Join the parts with \"and\" rather than starting a second sentence.",
+  "- Say what students do and show during the conversation, not what they can do after it: for an argument, defend a position; for teaching back, explain; for a case, recommend. Avoid \"understand\" and \"know\".",
   "- Base it on the material, using its names and subject. Plain language and plain text (no markdown), written for the teacher.",
   "- If the teacher added AI-only notes (teaching notes, an answer key), let them shape the goal, but don't give their answers away in it.",
 ];
@@ -85,8 +86,8 @@ const tidy = (text: string, max: number) => {
   return line === "" || line.length > max ? null : line;
 };
 
-/** The screen prints "When students finish, they should be able to…" above the box: a goal that repeats it loses it. */
-const OPENING = /^when students finish,? (?:they )?should be able to(?:…|\.\.\.)?\s*/i;
+/** The screen prints "In this chat, students will…" above the box: a goal that repeats it (or the old opening) loses it. */
+const OPENING = /^(?:in this chat,? students will|when students finish,? (?:they )?should be able to)(?:…|\.\.\.)?:?\s*/i;
 
 /** A goal as the box shows it: one line, without the opening, starting with a capital. */
 const tidyGoal = (text: string) => {

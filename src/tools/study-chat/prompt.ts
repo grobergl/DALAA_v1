@@ -46,8 +46,8 @@ export function chatSystemPrompt(
     `How you talk: ${persona.tone}`,
     `How much you help: ${HELPFULNESS[persona.helpfulness]}`,
     `What kind of conversation this is: ${MODES[settings.mode].promptSeed}`,
-    `The situation: ${scenario.situation}`,
-    `What the student should be able to do by the end: ${settings.goal}`,
+    `The situation (where it says "the AI", that's you): ${scenario.situation}`,
+    `What the student should do and show in this conversation: ${settings.goal}`,
     `You already opened the conversation with: "${scenario.opening}"`,
   ];
   if (settings.positions.length > 0) {

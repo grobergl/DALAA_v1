@@ -89,7 +89,7 @@ export function gradePrompt(
   ].join("\n");
 
   const parts = [
-    `What the student should be able to do: ${settings.goal}`,
+    `What the student should show in the conversation: ${settings.goal}`,
     `The situation: ${scenario.situation}`,
     `Criteria:\n${settings.rubric.criteria.map((c) => `- ${c.label} (${c.points} points): ${c.description}`).join("\n")}`,
     settings.touchpoints.length > 0

@@ -26,7 +26,7 @@ export async function MaterialsStep({ actor, course, searchParams }: CreateScree
       note={
         <p>
           Tick the readings students study (<span className="font-bold">Students + AI</span>) and any notes only the AI should
-          use, like a teaching note or answer key (<span className="font-bold">AI only</span>). I&apos;ll suggest a learning goal
+          use, like a teaching note or answer key (<span className="font-bold">AI only</span>). I&apos;ll suggest what students could do in the chat
           from them next.
         </p>
       }

@@ -45,7 +45,8 @@ export const DRAFT_RULES = [
   "",
   "Rules:",
   "- Base everything on the material. Use its names, facts and figures; don't invent facts it doesn't support.",
-  "- Write for the teacher in plain language. The situation is written for the AI that will run the chat.",
+  "- Write for the teacher in plain language. The situation is what the AI does in the chat: write it in the third person,",
+  "  starting \"The AI is…\" or \"The AI plays…\", never \"You are…\" (the teacher reads \"you\" as themselves).",
   "- Keep the situation short: at most 120 words, in a few plain sentences, no numbered lists. Say who the character is, what they",
   "  want from the student, and what to push on; the touchpoints and rubric hold the details, so don't repeat them there.",
   "- The opening message is the character's first line to the student: in character, short, and ending with a question.",
@@ -95,8 +96,8 @@ export function draftPrompt(request: DraftRequest): { system: string; prompt: st
   }
   if (request.goal) {
     parts.push(
-      `The teacher's learning goal, which is the chat's "goal" word for word. Build the rest of the chat around it. ` +
-        `When students finish, they should be able to: ${request.goal.trim()}`,
+      `What the teacher wants students to do in the chat, which is the chat's "goal" word for word. Build the rest of the chat around it. ` +
+        `In this chat, students will: ${request.goal.trim()}`,
     );
   }
   if (request.minutes) {
