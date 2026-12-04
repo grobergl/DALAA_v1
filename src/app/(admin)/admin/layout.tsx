@@ -7,6 +7,7 @@ import { signOut } from "@/app/sign-in/actions";
 import { FeedbackButton } from "@/components/feedback";
 import { Logo } from "@/components/logo";
 import { Tabs, type Tab } from "@/components/tabs";
+import { ViewAsBar } from "@/components/view-as-bar";
 
 export const metadata: Metadata = { title: { template: "%s · DALAA admin", default: "DALAA admin" } };
 
@@ -33,6 +34,7 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
 
   return (
     <>
+      <ViewAsBar actor={actor} />
       <a
         href="#main"
         className="sr-only rounded-control bg-surface px-3 py-2 focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-20"

@@ -7,6 +7,8 @@ import { LocalTime } from "@/components/local-time";
 import { EmptyState, inputStyles, PageHeader } from "@/components/ui";
 import { db } from "@/db/client";
 import { requireSuperAdmin } from "../guard";
+import { ViewAsButton } from "@/components/view-as-button";
+import { Notices } from "../notices";
 
 export const metadata: Metadata = { title: "Teachers" };
 
@@ -29,13 +31,15 @@ function Status({ t }: { t: TeacherRow }) {
 /** Every teacher, with how they pay, what's left, and this week's spend. */
 export default async function AdminTeachersPage({ searchParams }: PageProps<"/admin/teachers">) {
   const actor = await requireSuperAdmin();
-  const q = String((await searchParams).q ?? "").trim().toLowerCase();
+  const sp = await searchParams;
+  const q = String(sp.q ?? "").trim().toLowerCase();
   const all = await listTeachers(db(), actor, weekWindow(new Date()));
   const teachers = q ? all.filter((t) => `${t.name} ${t.loginId}`.toLowerCase().includes(q)) : all;
 
   return (
     <>
       <PageHeader title="Teachers" description="Everyone teaching a DALAA course. Balance is DALAA credit: what staff granted minus what DALAA paid." />
+      <Notices sp={sp} />
       <form className="flex max-w-md gap-2" role="search">
         <label htmlFor="q" className="sr-only">Find a teacher</label>
         <input id="q" name="q" defaultValue={q} placeholder="Find by name or login ID" className={inputStyles} />
@@ -63,6 +67,11 @@ export default async function AdminTeachersPage({ searchParams }: PageProps<"/ad
                   <td className="px-4 py-3">
                     <Link href={`/admin/teachers/${t.userId}`} className="font-bold text-accent-text hover:underline">{t.name}</Link>
                     <div className="text-sm text-muted" translate="no">{t.loginId}</div>
+                    {t.userId !== actor.userId && (
+                      <div className="mt-1">
+                        <ViewAsButton subjectId={t.userId} door="teachers" returnTo="/admin/teachers" />
+                      </div>
+                    )}
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex flex-col gap-1">

@@ -6,6 +6,7 @@ import { can } from "@/auth/access";
 import { requireActor } from "@/auth/current";
 import { readableLoginId } from "@/auth/readable-id";
 import { Button, inputStyles, PageHeader } from "@/components/ui";
+import { ViewAsButton } from "@/components/view-as-button";
 import { db } from "@/db/client";
 import { getDepartment, type Member, type MemberRole } from "@/departments/departments";
 import { Panel } from "@/results/insights-charts";
@@ -31,6 +32,7 @@ function People({
   role,
   people,
   canChange,
+  canView,
   empty,
   children,
 }: {
@@ -38,6 +40,8 @@ function People({
   role: MemberRole;
   people: Member[];
   canChange: boolean;
+  /** Whom "View as" is offered for (never yourself). */
+  canView: (userId: string) => boolean;
   empty: string;
   children?: ReactNode;
 }) {
@@ -58,9 +62,12 @@ function People({
                   </span>
                 )}
               </span>
-              {canChange && (
-                <RemoveButton action={removeMemberAction} fields={{ departmentId, userId: p.userId, role }} label="Remove" />
-              )}
+              <span className="flex items-center gap-4">
+                {canView(p.userId) && <ViewAsButton subjectId={p.userId} door="department" returnTo={`/admin/departments/${departmentId}`} />}
+                {canChange && (
+                  <RemoveButton action={removeMemberAction} fields={{ departmentId, userId: p.userId, role }} label="Remove" />
+                )}
+              </span>
             </li>
           ))}
         </ul>
@@ -115,12 +122,27 @@ export default async function DepartmentPage({ params, searchParams }: PageProps
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Panel title="Teachers" note="Their courses are paid for by this department. Removing a teacher takes their courses out too.">
-          <People departmentId={dept.id} role="teacher" people={dept.teachers} canChange empty="No teachers added by hand yet.">
+          <People
+            departmentId={dept.id}
+            role="teacher"
+            people={dept.teachers}
+            canChange
+            // Not a fellow admin of this department: View as only goes down (R3).
+            canView={(id) => id !== actor.userId && (access.superAdmin || !dept.admins.some((a) => a.userId === id))}
+            empty="No teachers added by hand yet."
+          >
             <AddPerson departmentId={dept.id} role="teacher" label="Add a teacher" placeholder="Login ID or email" />
           </People>
         </Panel>
         <Panel title="Admins" note="They manage this department here: its teachers, courses and, soon, its budget.">
-          <People departmentId={dept.id} role="admin" people={dept.admins} canChange={access.superAdmin} empty="No admins yet.">
+          <People
+            departmentId={dept.id}
+            role="admin"
+            people={dept.admins}
+            canChange={access.superAdmin}
+            canView={(id) => access.superAdmin && id !== actor.userId}
+            empty="No admins yet."
+          >
             {access.superAdmin && (
               <AddPerson departmentId={dept.id} role="admin" label="Add an admin" placeholder="Their email" />
             )}
