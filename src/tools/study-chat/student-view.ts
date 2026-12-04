@@ -18,7 +18,7 @@ export const MAX_MESSAGE_LENGTH = 4000;
 
 export type StudentChatView = {
   title: string;
-  /** What the student should be able to do by the end. */
+  /** What the student does and shows in the chat (D-055). */
   goal: string;
   /** The kind of chat and what the student does in it, said to them ("Debate", "take a side and …"). */
   kind: { name: string; you: string };

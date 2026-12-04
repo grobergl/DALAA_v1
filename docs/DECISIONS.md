@@ -968,3 +968,21 @@ its best if we handle keys and they handle budget").* Supersedes D-049's
   first while it's still enabled; picking arrives with department budgets.
 - **The AI ledger records the model that answered**, read from the Gateway's
   routing, so a backup's answer and cost are booked to the backup.
+
+### D-055 · A Study Chat says what students do in it; its scenario speaks of "the AI"
+*2026-12-04, Dr. Sampson's proposal "Study Chat: what students do, and what the chat is for" (items 1, 3 and 4); Nathan: "lets move forward with his chat proposals". The Learning ↔ Assessment slider (item 2) is still to discuss.*
+- **The goal is what students do and show in the chat, not an end state.**
+  Wizard step 2 asks "What will students do in this chat?" with the lead-in
+  "In this chat, students will…"; the review screen's card has the same
+  label; students see "In this chat, you'll…"; the chat AI reads "What the
+  student should do and show in this conversation" and the grader "What the
+  student should show in the conversation". Goals already saved are shown as
+  stored. The setting is still `goal` in the settings JSON.
+- **The scenario's Situation is drafted in the third person** ("The AI is…",
+  never "You are…"), since teachers read "you" as themselves. Its hint says
+  "What the AI does in the chat. Students don't see this." The chat prompt
+  tells the AI that "the AI" in it means itself, so older second-person
+  situations work the same.
+- **Kinds of Study Chat get a page in Help**, built from the wizard's own
+  definitions (`wizard/types.ts`, `modes.ts`), with one name per kind and
+  style (item 4; its own PR).

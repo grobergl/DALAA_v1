@@ -115,7 +115,7 @@ describe("Study Chat settings", () => {
 
   it("gives every field a label for the review screen", () => {
     const json = JSON.stringify(StudyChatSettings.toJSONSchema());
-    for (const label of ["Goal", "Positions students can take", "Key points to listen for", "Persona", "When the chat ends", "How it's scored"]) {
+    for (const label of ["In this chat, students will…", "Positions students can take", "Key points to listen for", "Persona", "When the chat ends", "How it's scored"]) {
       expect(json).toContain(`"title":"${label}"`);
     }
   });
@@ -137,7 +137,9 @@ describe("Study Chat modes", () => {
 
 describe("setting labels", () => {
   it("come from the schema, through lists and nullable fields", () => {
-    expect(settingTitle(["goal"])).toBe("Goal");
+    expect(settingTitle(["goal"])).toBe("In this chat, students will…");
+    // The Situation is the AI's, never the student's; "you" in it read as the teacher (D-055).
+    expect(settingHelp(["scenarios", "situation"])).toBe("What the AI does in the chat. Students don't see this.");
     expect(settingTitle(["scenarios", "opening"])).toBe("Opening message");
     expect(settingTitle(["rubric", "criteria", 2, "points"])).toBe("Points");
     expect(settingTitle(["completion", "maxTurns"])).toBe("Most student messages");
@@ -180,7 +182,7 @@ describe("setting labels", () => {
     const result = StudyChatSettings.safeParse(s);
     if (result.success) throw new Error("expected a problem");
     expect(settingProblems(result.error)).toEqual([
-      "“Goal” can't be empty.",
+      "“In this chat, students will…” can't be empty.",
       "“Persona › Tone” is too long.",
       "“When the chat ends › Time limit (minutes)” is too low or too short.",
     ]);

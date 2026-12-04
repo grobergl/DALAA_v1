@@ -13,9 +13,10 @@ import { MODES, type ModeSlug } from "../modes";
 import { groupOf, pickerGroups, styleLabel, type TypeGroup } from "./types";
 
 /**
- * Step 2: how students will work with the AI first, then what they'll be
- * able to do by the end, which follows the kind (Nathan, feedback 084938dc:
- * interaction, then outcome and evaluation). Every kind is on screen, each
+ * Step 2: how students will work with the AI first, then what they'll do
+ * and show in the chat, which follows the kind (Nathan, feedback 084938dc:
+ * interaction, then outcome and evaluation; D-055: a Study Chat is something
+ * students do, so it's what they do in it, not an end state). Every kind is on screen, each
  * saying what students do and who the AI is; the suggested one leads. The
  * goal box starts empty (Lucy, feedback 78c8594e): the teacher writes it, or
  * presses Draft for one written for the chosen kind, or Tweak to have DALAA
@@ -182,12 +183,12 @@ export function GoalTypeForm({
 
       <div className="flex flex-col gap-1.5">
         <label htmlFor="goal" className="flex flex-col gap-0.5">
-          <span className="text-lg font-bold">2. What will they be able to do by the end?</span>
-          <span className="text-sm text-muted">The learning goal. DALAA builds the grading on step 4 from it.</span>
+          <span className="text-lg font-bold">2. What will students do in this chat?</span>
+          <span className="text-sm text-muted">What they do and show in the conversation. DALAA builds the grading on step 4 from it.</span>
         </label>
         <div className="flex flex-wrap items-center justify-between gap-2 text-sm font-medium">
-          When students finish, they should be able to…
-          <AssistButton name="Learning goal" empty={goal.trim() === ""} busy={writing} disabled={false} error={assistError} onRun={assist} />
+          In this chat, students will…
+          <AssistButton name="what students will do" empty={goal.trim() === ""} busy={writing} disabled={false} error={assistError} onRun={assist} />
         </div>
         <textarea
           id="goal"
@@ -202,7 +203,7 @@ export function GoalTypeForm({
         />
         <p role="status" className="text-sm text-muted">
           {writing
-            ? `Writing a goal for ${chosen.label}…`
+            ? `Writing what students will do in ${chosen.label}…`
             : goal.trim() === ""
               ? `Write it in a sentence or two, or press Draft and I'll write one for ${chosen.label} from your reading.`
               : "Edit it until it says what you want, or press Tweak and tell me what to change."}
