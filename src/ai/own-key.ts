@@ -17,9 +17,26 @@ function requireTeacher(actor: Actor): void {
   if (!actor.isStaff) throw new Error("Only teachers choose how AI is paid for");
 }
 
+/**
+ * Whether a teacher may pay with their own key (D-053): a super admin turned
+ * it on for them, or for a department they teach in. Off by default.
+ */
+export async function ownKeyAllowed(db: Db, userId: string): Promise<boolean> {
+  const [row] = await db.query<{ allowed: boolean }>(
+    `select (exists (select 1 from ai_accounts where user_id = $1 and own_key_allowed)
+             or exists (select 1 from department_members m join departments d on d.id = m.department_id
+                         where m.user_id = $1 and m.role = 'teacher' and d.own_key_allowed)) as allowed`,
+    [userId],
+  );
+  return row.allowed;
+}
+
+export const OWN_KEY_OFF = "Your own OpenRouter key isn't turned on for your account. Ask the DALAA team if you need it.";
+
 /** Checks the key with OpenRouter, then keeps it and switches the teacher to it. */
 export async function saveOwnKey(db: Db, actor: Actor, key: string, fetcher?: typeof fetch): Promise<KeyCheck> {
   requireTeacher(actor);
+  if (!(await ownKeyAllowed(db, actor.userId))) return { ok: false, reason: OWN_KEY_OFF };
   const trimmed = key.trim();
   const check = await checkKey(trimmed, fetcher);
   if (!check.ok) return check;
@@ -102,6 +119,8 @@ export async function ownKey(
     [userId],
   );
   if (!row || (row.key_status === "failed" && !options.evenIfFailed)) return null;
+  // Turned off by a super admin: DALAA's models, until it's on again (D-053).
+  if (!(await ownKeyAllowed(db, userId))) return null;
   try {
     return { key: openToken(row.key_ciphertext, KEY_PURPOSE), chatModel: row.chat_model, graderModel: row.grader_model };
   } catch (error) {

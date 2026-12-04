@@ -9,6 +9,12 @@ export type ReleaseNote = { date: string; changes: string[] };
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    date: "2026-12-04",
+    changes: [
+      "Paying for AI with your own OpenRouter key is now an option the DALAA team turns on when you need it. If you already use your own key, nothing changes. Otherwise DALAA preferences just shows your DALAA credit: there's nothing to set up.",
+    ],
+  },
+  {
     date: "2026-12-03",
     changes: [
       "There's no Class list to sync any more. Your class list comes from Canvas on its own: DALAA refreshes it when you open DALAA from your course, at most once a day. Results shows when it last matched Canvas, with \"Refresh from Canvas\" if you've just added students. Students never needed it to get in; it's what lets Results show who hasn't started and who left the course.",

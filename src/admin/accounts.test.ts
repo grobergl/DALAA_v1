@@ -15,6 +15,7 @@ import {
   listTeachers,
   NotAdminError,
   setDailyAlertUsd,
+  setOwnKeyAllowed,
   setPaused,
   teacherForAdmin,
 } from "./accounts";
@@ -116,6 +117,17 @@ describe("the admin dashboard's data", () => {
     expect(await db.query("select 1 from ai_calls")).toEqual([]);
     await setPaused(db, admin, teacher.userId, null);
     await expect(call()).resolves.toBe("ok");
+  });
+
+  it("lets a super admin allow a teacher's own key, shows it on the list, and refuses anyone else (D-053)", async () => {
+    const row = async () => (await listTeachers(db, admin, weekWindow(new Date()))).find((t) => t.userId === teacher.userId)!;
+    expect(await row()).toMatchObject({ ownKeyAllowed: false, departments: [], failures7: 0 });
+    await setOwnKeyAllowed(db, admin, teacher.userId, true);
+    expect((await row()).ownKeyAllowed).toBe(true);
+    expect((await teacherForAdmin(db, admin, teacher.userId))?.ownKeyAllowed).toBe(true);
+    await setOwnKeyAllowed(db, admin, teacher.userId, false);
+    expect((await row()).ownKeyAllowed).toBe(false);
+    await expect(setOwnKeyAllowed(db, teacher, teacher.userId, true)).rejects.toThrow(NotAdminError);
   });
 
   it("keeps the daily alert, or clears it", async () => {

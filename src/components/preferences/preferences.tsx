@@ -13,6 +13,7 @@ import { Bar, share } from "@/results/insights-charts";
 import { disconnectCanvasAction } from "@/app/(teacher)/canvas/connect/actions";
 import { weeklyCapAction } from "./actions";
 import { ModelPicks, PayChoice, PlaceFields, type FormPlace } from "./pay-choice";
+import { ownKeyAllowed } from "@/ai/own-key";
 
 /** One card of preferences. */
 export function PreferenceSection({ title, note, children }: { title: string; note?: ReactNode; children: ReactNode }) {
@@ -60,21 +61,27 @@ export function SavedNote({ saved, error }: { saved?: unknown; error?: unknown }
 export async function DalaaPreferences({ actor, place }: { actor: Actor; place: FormPlace }) {
   const now = new Date();
   const week = weekWindow(now);
-  const [account, credit, weekUsd, grants, canvas] = await Promise.all([
+  const [account, credit, weekUsd, grants, canvas, ownAllowed] = await Promise.all([
     aiAccount(db(), actor.userId),
     balance(db(), actor.userId),
     spendBetween(db(), actor.userId, week.start, week.end),
     creditGrants(db(), actor.userId),
     getConnection(db(), actor),
+    ownKeyAllowed(db(), actor.userId),
   ]);
-  const own = account.billing === "own_key";
+  // Their own key only when a super admin turned it on (D-053); otherwise DALAA pays.
+  const own = account.billing === "own_key" && ownAllowed;
   const cap = account.weeklyCapUsd;
   const capShare = cap === null ? 0 : share(weekUsd, cap);
 
   return (
     <div className="flex flex-col gap-6">
       <PreferenceSection title="How you pay for AI" note="For all your courses. You can change it any time.">
-        <PayChoice place={place} account={account} balance={usd(credit.usd)} />
+        {ownAllowed ? (
+          <PayChoice place={place} account={account} balance={usd(credit.usd)} />
+        ) : (
+          <p>Your courses&apos; AI is paid with DALAA credits ({usd(credit.usd)} left). There&apos;s nothing to set up.</p>
+        )}
         {own && <ModelPicks place={place} account={account} models={await listModels()} defaults={await currentDefaultModels(db())} />}
       </PreferenceSection>
 
