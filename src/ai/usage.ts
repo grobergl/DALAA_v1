@@ -14,6 +14,8 @@ export type SpendFilter = {
   courseId?: string;
   /** Only calls paid this way. */
   billedTo?: "dalaa" | "own_key";
+  /** Only calls for courses in this department (D-053). */
+  departmentId?: string;
 };
 
 export type SpendLine = { label: string; usd: number; calls: number };
@@ -27,6 +29,12 @@ export type SpendSummary = {
   daily: { day: string; usd: number; calls: number }[];
   byPurpose: SpendLine[];
   byModel: SpendLine[];
+  byCourse: SpendLine[];
+  byTeacher: SpendLine[];
+  /** Failed calls by model and why (MakeTheCase's rate limit / server / other). */
+  failures: { model: string; rateLimit: number; server: number; timeout: number; other: number }[];
+  /** Calls a backup model answered, by the model that failed first (D-054). */
+  backups: { model: string; calls: number }[];
 };
 
 /** The filter as SQL over `ai_calls a`, numbered from $3 ($1, $2 are the dates). */
@@ -40,6 +48,7 @@ function where(filter: SpendFilter): { text: string; values: unknown[] } {
   if (filter.payerId) add("a.payer_id = ?", filter.payerId);
   if (filter.courseId) add("a.course_id = ?", filter.courseId);
   if (filter.billedTo) add("a.billed_to = ?", filter.billedTo);
+  if (filter.departmentId) add("a.course_id in (select id from courses where department_id = ?)", filter.departmentId);
   return { text: parts.join(" and "), values };
 }
 
@@ -49,7 +58,7 @@ const dayKey = (d: Date) =>
 export async function spendSummary(db: Db, filter: SpendFilter, from: Date, to: Date): Promise<SpendSummary> {
   const w = where(filter);
   const args = [from, to, ...w.values];
-  const [totals, days, purposes, models] = await Promise.all([
+  const [totals, days, purposes, models, courses, teachers, failures, backups] = await Promise.all([
     db.query<{ usd: string; calls: number; failed: number; unknown: number }>(
       `select coalesce(sum(cost_usd), 0)::text as usd, count(*)::int as calls,
               (count(*) filter (where not ok))::int as failed,
@@ -71,6 +80,30 @@ export async function spendSummary(db: Db, filter: SpendFilter, from: Date, to: 
     db.query<{ model: string; usd: string; calls: number }>(
       `select model, coalesce(sum(cost_usd), 0)::text as usd, count(*)::int as calls
        from ai_calls a where ${w.text} group by model`,
+      args,
+    ),
+    db.query<{ label: string; usd: string; calls: number }>(
+      `select coalesce(c.code || ' · ' || c.title, 'No course') as label, coalesce(sum(a.cost_usd), 0)::text as usd, count(*)::int as calls
+       from ai_calls a left join courses c on c.id = a.course_id where ${w.text} group by 1`,
+      args,
+    ),
+    db.query<{ label: string; usd: string; calls: number }>(
+      `select coalesce(u.display_name, 'DALAA (no course)') as label, coalesce(sum(a.cost_usd), 0)::text as usd, count(*)::int as calls
+       from ai_calls a left join users u on u.id = a.payer_id where ${w.text} group by 1`,
+      args,
+    ),
+    db.query<{ model: string; rate_limit: number; server: number; timeout: number; other: number }>(
+      `select model,
+              (count(*) filter (where error_kind = 'rate_limit'))::int as rate_limit,
+              (count(*) filter (where error_kind in ('server', 'credits')))::int as server,
+              (count(*) filter (where error_kind = 'timeout'))::int as timeout,
+              (count(*) filter (where error_kind is null or error_kind in ('refused', 'other')))::int as other
+       from ai_calls a where ${w.text} and not a.ok group by model`,
+      args,
+    ),
+    db.query<{ model: string; calls: number }>(
+      `select fell_back_from as model, count(*)::int as calls
+       from ai_calls a where ${w.text} and a.fell_back_from is not null group by 1`,
       args,
     ),
   ]);
@@ -107,6 +140,12 @@ export async function spendSummary(db: Db, filter: SpendFilter, from: Date, to: 
     daily,
     byPurpose: ranked([...grouped.values()]),
     byModel: ranked(models.map((m) => ({ label: m.model, usd: Number(m.usd), calls: m.calls }))),
+    byCourse: ranked(courses.map((c) => ({ label: c.label, usd: Number(c.usd), calls: c.calls }))),
+    byTeacher: ranked(teachers.map((t) => ({ label: t.label, usd: Number(t.usd), calls: t.calls }))),
+    failures: failures
+      .map((f) => ({ model: f.model, rateLimit: f.rate_limit, server: f.server, timeout: f.timeout, other: f.other }))
+      .sort((a, b) => b.rateLimit + b.server + b.timeout + b.other - (a.rateLimit + a.server + a.timeout + a.other)),
+    backups: backups.sort((a, b) => b.calls - a.calls),
   };
 }
 
@@ -120,4 +159,41 @@ export function usd(n: number): string {
   const abs = Math.abs(n);
   const digits = abs === 0 || abs >= 1 ? 2 : abs >= 0.01 ? 3 : 4;
   return `${n < 0 ? "−" : ""}$${abs.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits })}`;
+}
+
+export type Period = "this_week" | "last_week" | "7" | "30" | "90";
+
+export const PERIODS: { value: Period; label: string }[] = [
+  { value: "this_week", label: "This week" },
+  { value: "last_week", label: "Last week" },
+  { value: "7", label: "Last 7 days" },
+  { value: "30", label: "Last 30 days" },
+  { value: "90", label: "Last 90 days" },
+];
+
+export function readPeriod(raw: unknown): Period {
+  return PERIODS.some((p) => p.value === raw) ? (raw as Period) : "30";
+}
+
+/**
+ * A period as [from, to): weeks are Monday to Monday in the pilot's time zone
+ * (`weekWindow`, passed in so this stays pure), the rest the last N days.
+ */
+export function periodWindow(period: Period, now: Date, week: (d: Date) => { start: Date; end: Date }): { from: Date; to: Date } {
+  if (period === "this_week") return { from: week(now).start, to: now };
+  if (period === "last_week") {
+    const start = week(new Date(week(now).start.getTime() - 1)).start;
+    return { from: start, to: week(now).start };
+  }
+  return lastDays(Number(period), now);
+}
+
+/**
+ * When a balance runs out at the recent daily spend: null when nothing was
+ * spent (it doesn't run out) or there's nothing left.
+ */
+export function runsOutOn(balance: number, spentRecently: number, days: number, now: Date): Date | null {
+  if (balance <= 0 || spentRecently <= 0 || days <= 0) return null;
+  const perDay = spentRecently / days;
+  return new Date(now.getTime() + (balance / perDay) * 86_400_000);
 }
