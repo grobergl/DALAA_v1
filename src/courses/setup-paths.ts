@@ -5,7 +5,6 @@
 
 export const SETUP_TABS = [
   { slug: "", label: "Getting started" },
-  { slug: "class-list", label: "Class list" },
   { slug: "ai", label: "AI and usage" },
   { slug: "defaults", label: "Activity defaults" },
   { slug: "preferences", label: "DALAA preferences" },

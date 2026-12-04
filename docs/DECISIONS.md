@@ -53,6 +53,7 @@ Still-open questions are in *Open*, after the list.
 | D-049 | Who pays for AI: DALAA credits or the teacher's own OpenRouter key; warn, don't stop | current |
 | D-050 | Setup has sub-tabs; DALAA preferences inside every course; activity defaults per course | current |
 | D-051 | A public landing page again, with the DALAA team's sign-in into /admin | current |
+| D-052 | No Class list to sync: the class list syncs quietly on a teacher's launch | current |
 
 ---
 
@@ -901,3 +902,18 @@ login built off of that for the dala developers/founders".*
   unchanged).
 - Signing out lands on `/`.
 
+### D-052 · No Class list to sync: the class list syncs quietly on a teacher's launch
+*2026-12-03, Nathan: "i dont know why we need to sync with canvas … dont we
+just add students to canvas course and they have access to dala?" Agreed to
+keep the sync, invisibly.*
+- **Students never needed the sync to get in:** a Canvas launch admits them
+  (D-020). The class list (NRPS) only tells Results who hasn't started and
+  who left the course.
+- **Setup's Class list sub-tab is gone** (D-050 had moved it there).
+  `/setup/class-list` and `/students` redirect to Results.
+- **A teacher's launch syncs a class list older than a day**, after the
+  response (`syncIfStale` in `src/lti/roster.ts`, `QUIET_SYNC_HOURS`), so a
+  slow or refusing Canvas never holds up a launch. A failure is logged by
+  course id only.
+- **Results shows when the list last matched Canvas, with "Refresh from
+  Canvas"** for students added minutes ago.
