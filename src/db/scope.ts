@@ -32,6 +32,10 @@ export type Actor = {
   readonly isAdmin: boolean;
   /** The departments this person administers (D-053); none if absent. */
   readonly departmentAdminOf?: readonly string[];
+  /** Set while an admin views DALAA as this person (src/auth/view-as.ts): who's really looking. */
+  readonly viewing?: import("@/auth/view-as").Viewing;
+  /** On the real admin: a View as session that just ended on its own, to say so once. */
+  readonly viewEnded?: import("@/auth/view-as").ViewEnded;
 };
 
 export function and(...parts: readonly Scope[]): Scope {

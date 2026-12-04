@@ -5,6 +5,7 @@ import { requireActor } from "@/auth/current";
 import { FeedbackButton } from "@/components/feedback";
 import { inFrame } from "@/components/embed";
 import { SideNav, TopNav } from "@/components/main-nav";
+import { ViewAsBar } from "@/components/view-as-bar";
 import { signOut } from "../sign-in/actions";
 
 /**
@@ -20,6 +21,7 @@ export default async function TeacherLayout({ children }: LayoutProps<"/">) {
   if (await inFrame()) {
     return (
       <>
+        <ViewAsBar actor={actor} />
         <main id="main" className="flex w-full flex-1 flex-col gap-6 px-6 pt-6 pb-24">
           {children}
         </main>
@@ -38,6 +40,7 @@ export default async function TeacherLayout({ children }: LayoutProps<"/">) {
 
   return (
     <>
+      <ViewAsBar actor={actor} />
       <a
         href="#main"
         className="sr-only rounded-control bg-surface px-3 py-2 focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-20"
