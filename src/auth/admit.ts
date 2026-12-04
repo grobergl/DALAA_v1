@@ -75,6 +75,7 @@ export async function loadActor(db: Db, userId: string): Promise<Actor | null> {
     display_name: string;
     is_staff: boolean;
     is_admin: boolean;
+    department_admin_of: string[];
   }>(
     `select u.id, u.institution_id, u.external_id, u.display_name,
             (s.external_id is not null
@@ -84,7 +85,9 @@ export async function loadActor(db: Db, userId: string): Promise<Actor | null> {
                           join lti_contexts lc on lc.course_id = cm.course_id
                          where cm.user_id = u.id and cm.role = 'instructor'
                            and cm.status = 'active')) as is_staff,
-            coalesce(s.is_admin, false)  as is_admin
+            coalesce(s.is_admin, false)  as is_admin,
+            array(select dm.department_id::text from department_members dm
+                   where dm.user_id = u.id and dm.role = 'admin' order by dm.department_id) as department_admin_of
        from users u
        left join staff_allowlist s
               on s.institution_id = u.institution_id and s.external_id = u.external_id
@@ -99,5 +102,6 @@ export async function loadActor(db: Db, userId: string): Promise<Actor | null> {
     displayName: row.display_name,
     isStaff: row.is_staff,
     isAdmin: row.is_admin,
+    departmentAdminOf: row.department_admin_of,
   };
 }

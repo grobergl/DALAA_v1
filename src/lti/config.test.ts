@@ -18,6 +18,7 @@ describe("canvasConfig", () => {
       login_id: "$Canvas.user.loginId",
       canvas_course_id: "$Canvas.course.id",
       canvas_user_id: "$Canvas.user.id",
+      canvas_account_id: "$Canvas.account.id",
     });
   });
 

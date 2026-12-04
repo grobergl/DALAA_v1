@@ -54,6 +54,7 @@ Still-open questions are in *Open*, after the list.
 | D-050 | Setup has sub-tabs; DALAA preferences inside every course; activity defaults per course | current |
 | D-051 | A public landing page again, with the DALAA team's sign-in into /admin | current |
 | D-052 | No Class list to sync: the class list syncs quietly on a teacher's launch | current |
+| D-053 | Departments fund AI; DALAA holds the keys; super admins, department admins, teachers | current |
 
 ---
 
@@ -917,3 +918,34 @@ keep the sync, invisibly.*
   course id only.
 - **Results shows when the list last matched Canvas, with "Refresh from
   Canvas"** for students added minutes ago.
+
+### D-053 · Departments fund AI; DALAA holds the keys; super admins, department admins, teachers
+*2026-12-03, Nathan, after the team meeting on cost management ("i think
+its best if we handle keys and they handle budget").* Supersedes D-049's
+"the teacher pays" as it's built (D-049 stays until then).
+- **DALAA holds the AI keys; a department funds its courses' AI.** A
+  department's budget is a spending limit its admins set for a term. It
+  **warns only**; nothing stops when it's passed. A department (or teacher)
+  can be paused by hand, which does stop calls. Invoicing stays outside
+  DALAA until finance says how departments pay.
+- **Three levels** (`src/auth/access.ts`): super admins (DALAA developers,
+  the staff allowlist's `is_admin`) see and change everything, including the
+  model list and keys; department admins manage only their own departments
+  (members, budget, the department's model from the approved list);
+  teachers just teach. Admin views filter by `departmentsForAdmin`
+  (`src/db/scope.ts`).
+- **A course joins a department on its own**: the department named for its
+  Canvas sub-account (`$Canvas.account.id`, a custom field: re-save the
+  developer key), else its teacher's department (a teacher is in at most
+  one). **Super admins and a department's admins can add or remove teachers
+  and move courses by hand**; a hand choice (none included) is never undone
+  by a launch (`src/departments/departments.ts`).
+- **Teachers work out of the box**: no payment step, no keys, no model
+  choice, no cost estimates. They see a notice only when their department's
+  budget runs low or over, naming its admin. The daily message limit per
+  student moves to Activity defaults. A teacher's own OpenRouter key becomes
+  an advanced setting super admins switch on (`own_key_allowed`).
+- **Super admins can "View as" anyone, a department's admins its teachers**,
+  read-only, following agent-team-kit's IMPERSONATION-SPEC. An authenticator
+  app second step comes before real departments join. Security and privacy
+  get a full audit before any guardrail claims.

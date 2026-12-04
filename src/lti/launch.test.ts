@@ -98,6 +98,7 @@ describe("LTI launch sign-in", () => {
     membershipsUrl?: string;
     lineItemsUrl?: string;
     sub?: string;
+    canvasAccountId?: string;
   }) {
     const login = await beginLogin(
       db,
@@ -119,7 +120,7 @@ describe("LTI launch sign-in", () => {
       [`${LTI}resource_link`]: { id: "rl-1" },
       [`${LTI}roles`]: opts.roles ?? LEARNER,
       [`${LTI}context`]: { id: opts.context ?? "ctx-42", title: "DALAA Test", label: "DT 101" },
-      [`${LTI}custom`]: { login_id: opts.loginId, canvas_course_id: 42 },
+      [`${LTI}custom`]: { login_id: opts.loginId, canvas_course_id: 42, canvas_account_id: opts.canvasAccountId ?? "$Canvas.account.id" },
       ...(opts.membershipsUrl && {
         "https://purl.imsglobal.org/spec/lti-nrps/claim/namesroleservice": {
           context_memberships_url: opts.membershipsUrl,
@@ -177,6 +178,16 @@ describe("LTI launch sign-in", () => {
     expect(await loadActor(db, user.id)).toMatchObject({ isStaff: true, isAdmin: false });
     // A teacher's launch schedules the quiet class list sync for after the response.
     expect(h.after).toHaveLength(1);
+  });
+
+  it("puts the course in the department of its Canvas sub-account (D-053)", async () => {
+    const [dept] = await db.query<{ id: string }>(
+      "insert into departments (institution_id, name, canvas_account_id) values ($1, 'Business', '118') returning id",
+      [inst],
+    );
+    await launch({ roles: TEACHER, loginId: "teacher@example.edu", canvasAccountId: "118" });
+    const [course] = await db.query("select department_id, department_set_by, canvas_account_id from courses");
+    expect(course).toEqual({ department_id: dept.id, department_set_by: "auto", canvas_account_id: "118" });
   });
 
   it("a relaunch finds the same course and account", async () => {
