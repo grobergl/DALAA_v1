@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { requireActor } from "@/auth/current";
 import { weekWindow } from "@/ai/billing";
 import { usd } from "@/ai/usage";
 import { listTeachers, type TeacherRow } from "@/admin/accounts";
 import { LocalTime } from "@/components/local-time";
 import { EmptyState, inputStyles, PageHeader } from "@/components/ui";
 import { db } from "@/db/client";
+import { requireSuperAdmin } from "../guard";
 
 export const metadata: Metadata = { title: "Teachers" };
 
@@ -28,7 +28,7 @@ function Status({ t }: { t: TeacherRow }) {
 
 /** Every teacher, with how they pay, what's left, and this week's spend. */
 export default async function AdminTeachersPage({ searchParams }: PageProps<"/admin/teachers">) {
-  const actor = await requireActor();
+  const actor = await requireSuperAdmin();
   const q = String((await searchParams).q ?? "").trim().toLowerCase();
   const all = await listTeachers(db(), actor, weekWindow(new Date()));
   const teachers = q ? all.filter((t) => `${t.name} ${t.loginId}`.toLowerCase().includes(q)) : all;

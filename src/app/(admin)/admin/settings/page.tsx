@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { requireActor } from "@/auth/current";
 import { dailyAlertUsd } from "@/admin/accounts";
 import { Button, inputStyles, PageHeader } from "@/components/ui";
 import { db } from "@/db/client";
 import { Panel } from "@/results/insights-charts";
 import { dailyAlertAction } from "../actions";
+import { requireSuperAdmin } from "../guard";
 
 export const metadata: Metadata = { title: "Settings" };
 
@@ -13,7 +13,7 @@ const model = (name: "CHAT_MODEL" | "GRADER_MODEL") => process.env[name]?.trim()
 
 /** Site-wide settings for DALAA staff. */
 export default async function AdminSettingsPage({ searchParams }: PageProps<"/admin/settings">) {
-  await requireActor();
+  await requireSuperAdmin();
   const sp = await searchParams;
   const alert = await dailyAlertUsd(db());
   return (

@@ -1,23 +1,9 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import { requireActor } from "@/auth/current";
 import { grantCredit, setDailyAlertUsd, setPaused } from "@/admin/accounts";
 import { db } from "@/db/client";
-
-/** Back to the page with a note, or with what went wrong in words. */
-function back(path: string, run: () => Promise<void>, done: string): Promise<never> {
-  return run().then(
-    () => {
-      revalidatePath("/admin", "layout");
-      redirect(`${path}?done=${encodeURIComponent(done)}`);
-    },
-    (error: unknown) => {
-      redirect(`${path}?error=${encodeURIComponent(error instanceof Error ? error.message : "That didn't work")}`);
-    },
-  );
-}
+import { back } from "./back";
 
 export async function grantCreditAction(form: FormData): Promise<void> {
   const actor = await requireActor();

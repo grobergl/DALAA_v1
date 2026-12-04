@@ -16,13 +16,13 @@ const messages = (loginId: LoginIdLabel): Record<string, string> => ({
   "bad-netid": `That doesn't look like a ${loginId.noun}.`,
   password: "That email and password don't match.",
   "bad-email": "That doesn't look like an email address.",
-  "not-admin": "This sign-in is for the DALAA team. Teachers and students: open DALAA from your Canvas course.",
+  "not-admin": "This sign-in is for the DALAA team and department admins. Teachers and students: open DALAA from your Canvas course.",
   disabled: "Sign-in isn't set up on this site.",
 });
 
 /**
- * The DALAA team's sign-in (D-047, D-051): founders and developers, with an
- * email and password, into /admin. Teachers and students never sign in here;
+ * The DALAA team's sign-in (D-047, D-051, D-053): founders, developers and
+ * department admins, with an email and password, into /admin. Teachers and students never sign in here;
  * Canvas signs them in, and the note says so. Locally, the test sign-in with
  * a login ID stands in for a Canvas launch.
  */
@@ -41,7 +41,7 @@ export default async function SignInPage({ searchParams }: PageProps<"/sign-in">
       </Link>
       <div className="flex flex-col gap-2">
         <h1 className="text-[1.75rem] font-normal">DALAA team sign-in</h1>
-        <p className="text-muted">For DALAA founders and developers.</p>
+        <p className="text-muted">For the DALAA team and department admins.</p>
       </div>
       {message && (
         <p role="alert" className="rounded-control bg-danger-soft px-3 py-2 text-sm text-danger">

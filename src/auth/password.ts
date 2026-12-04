@@ -10,6 +10,7 @@
 import { timingSafeEqual } from "node:crypto";
 import type { Db } from "@/db/types";
 import { loadActor, normalizeNetId } from "./admit";
+import { can } from "./access";
 
 /** What proves an email + password. Supabase in the app; a fake in tests. */
 export type PasswordProvider = {
@@ -38,9 +39,10 @@ export function passwordSignInAvailable(): boolean {
 }
 
 /**
- * An admin's email and password → their existing account. A right password on
- * an account that isn't an admin is refused as "not-admin", so a teacher is
- * told to open DALAA from Canvas instead.
+ * An admin's email and password → their existing account: a super admin or
+ * a department admin (D-053). A right password on an account that is
+ * neither is refused as "not-admin", so a teacher is told to open DALAA from
+ * Canvas instead.
  */
 export async function signInWithPassword(
   db: Db,
@@ -61,6 +63,7 @@ export async function signInWithPassword(
   );
   const owner = owners[0]?.external_id === email || owners.length === 1 ? owners[0] : undefined;
   const actor = owner ? await loadActor(db, owner.id) : null;
-  if (!actor?.isAdmin) return { ok: false, reason: "not-admin" };
+  // Super admins and department admins (D-053); a teacher alone is sent to Canvas.
+  if (!actor || !can(actor).adminPortal) return { ok: false, reason: "not-admin" };
   return { ok: true, userId: actor.userId };
 }

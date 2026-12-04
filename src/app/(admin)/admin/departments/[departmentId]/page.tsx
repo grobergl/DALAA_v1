@@ -1,0 +1,170 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import type { ReactNode } from "react";
+import { can } from "@/auth/access";
+import { requireActor } from "@/auth/current";
+import { readableLoginId } from "@/auth/readable-id";
+import { Button, inputStyles, PageHeader } from "@/components/ui";
+import { db } from "@/db/client";
+import { getDepartment, type Member, type MemberRole } from "@/departments/departments";
+import { Panel } from "@/results/insights-charts";
+import { Notices } from "../../notices";
+import { addMemberAction, removeCourseAction, removeMemberAction, updateDepartmentAction } from "../actions";
+
+export const metadata: Metadata = { title: "Department" };
+
+/** A small inline form button: remove someone or something. */
+function RemoveButton({ action, fields, label }: { action: (form: FormData) => Promise<void>; fields: Record<string, string>; label: string }) {
+  return (
+    <form action={action}>
+      {Object.entries(fields).map(([name, value]) => (
+        <input key={name} type="hidden" name={name} value={value} />
+      ))}
+      <button className="text-sm text-danger hover:underline">{label}</button>
+    </form>
+  );
+}
+
+function People({
+  departmentId,
+  role,
+  people,
+  canChange,
+  empty,
+  children,
+}: {
+  departmentId: string;
+  role: MemberRole;
+  people: Member[];
+  canChange: boolean;
+  empty: string;
+  children?: ReactNode;
+}) {
+  return (
+    <div className="flex flex-col gap-3">
+      {people.length === 0 ? (
+        <p className="text-muted">{empty}</p>
+      ) : (
+        <ul className="flex flex-col divide-y divide-border">
+          {people.map((p) => (
+            <li key={p.userId} className="flex flex-wrap items-center justify-between gap-2 py-2">
+              <span className="min-w-0">
+                <span className="font-bold">{p.name}</span>
+                {p.name !== p.loginId && (
+                  <span className="text-sm text-muted" translate="no">
+                    {" "}
+                    {readableLoginId(p.loginId) ?? p.loginId}
+                  </span>
+                )}
+              </span>
+              {canChange && (
+                <RemoveButton action={removeMemberAction} fields={{ departmentId, userId: p.userId, role }} label="Remove" />
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {children}
+    </div>
+  );
+}
+
+function AddPerson({ departmentId, role, label, placeholder }: { departmentId: string; role: MemberRole; label: string; placeholder: string }) {
+  return (
+    <form action={addMemberAction} className="flex flex-wrap items-end gap-2 border-t border-border pt-3">
+      <input type="hidden" name="departmentId" value={departmentId} />
+      <input type="hidden" name="role" value={role} />
+      <label className="flex min-w-0 flex-col gap-1">
+        <span className="text-sm font-bold">{label}</span>
+        <input name="who" required placeholder={placeholder} className={`${inputStyles} w-72 max-w-full`} />
+      </label>
+      <Button variant="secondary">Add</Button>
+    </form>
+  );
+}
+
+/**
+ * One department (D-053): its admins, its teachers and the courses it pays
+ * for. A department's admins add and remove teachers and courses; super
+ * admins also name its admins and its Canvas sub-account.
+ */
+export default async function DepartmentPage({ params, searchParams }: PageProps<"/admin/departments/[departmentId]">) {
+  const actor = await requireActor();
+  const access = can(actor);
+  const sp = await searchParams;
+  const dept = await getDepartment(db(), actor, (await params).departmentId);
+  if (!dept) notFound();
+
+  return (
+    <>
+      <div className="flex flex-col gap-1">
+        {(access.superAdmin || (actor.departmentAdminOf?.length ?? 0) > 1) && (
+          <Link href="/admin/departments" className="text-sm text-accent-text hover:underline">‹ Departments</Link>
+        )}
+        <PageHeader
+          title={dept.name}
+          description={
+            dept.canvasAccountId
+              ? `Courses in Canvas sub-account ${dept.canvasAccountId} join on their own, as do courses its teachers teach.`
+              : "Courses its teachers teach join on their own."
+          }
+        />
+      </div>
+      <Notices sp={sp} />
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Panel title="Teachers" note="Their courses are paid for by this department. Removing a teacher takes their courses out too.">
+          <People departmentId={dept.id} role="teacher" people={dept.teachers} canChange empty="No teachers added by hand yet.">
+            <AddPerson departmentId={dept.id} role="teacher" label="Add a teacher" placeholder="Login ID or email" />
+          </People>
+        </Panel>
+        <Panel title="Admins" note="They manage this department here: its teachers, courses and, soon, its budget.">
+          <People departmentId={dept.id} role="admin" people={dept.admins} canChange={access.superAdmin} empty="No admins yet.">
+            {access.superAdmin && (
+              <AddPerson departmentId={dept.id} role="admin" label="Add an admin" placeholder="Their email" />
+            )}
+          </People>
+        </Panel>
+      </div>
+
+      <Panel title={`Courses (${dept.courses.length})`} note="Every course this department pays for. A course you remove stays out until a teacher of it is added again.">
+        {dept.courses.length === 0 ? (
+          <p className="text-muted">No courses yet. They appear when a teacher here opens DALAA from a course in Canvas.</p>
+        ) : (
+          <ul className="flex flex-col divide-y divide-border">
+            {dept.courses.map((c) => (
+              <li key={c.courseId} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                <span className="min-w-0">
+                  <span className="font-bold">{c.title}</span>
+                  <span className="block text-sm text-muted">
+                    {[c.code, c.term, c.teachers].filter(Boolean).join(" · ")}
+                    {c.byHand ? " · added by hand" : null}
+                  </span>
+                </span>
+                <RemoveButton action={removeCourseAction} fields={{ departmentId: dept.id, courseId: c.courseId }} label="Remove" />
+              </li>
+            ))}
+          </ul>
+        )}
+      </Panel>
+
+      {access.manageDepartments && (
+        <Panel title="Department details" note="Only the DALAA team changes these.">
+          <form action={updateDepartmentAction} className="flex flex-wrap items-end gap-3">
+            <input type="hidden" name="departmentId" value={dept.id} />
+            <label className="flex min-w-0 flex-col gap-1">
+              <span className="text-sm font-bold">Name</span>
+              <input name="name" required defaultValue={dept.name} className={`${inputStyles} w-72 max-w-full`} />
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="text-sm font-bold">Canvas sub-account ID</span>
+              <input name="canvasAccountId" inputMode="numeric" defaultValue={dept.canvasAccountId ?? ""} placeholder="None" className={`${inputStyles} w-40`} />
+            </label>
+            <Button variant="secondary">Save</Button>
+          </form>
+        </Panel>
+      )}
+    </>
+  );
+}

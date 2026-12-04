@@ -1,16 +1,16 @@
 import type { Metadata } from "next";
-import { requireActor } from "@/auth/current";
 import { usd } from "@/ai/usage";
 import { listCourses } from "@/admin/accounts";
 import { LocalTime } from "@/components/local-time";
 import { EmptyState, inputStyles, PageHeader } from "@/components/ui";
 import { db } from "@/db/client";
+import { requireSuperAdmin } from "../guard";
 
 export const metadata: Metadata = { title: "Courses" };
 
 /** Every DALAA course: who teaches it, who pays, how big, and what its AI cost. */
 export default async function AdminCoursesPage({ searchParams }: PageProps<"/admin/courses">) {
-  const actor = await requireActor();
+  const actor = await requireSuperAdmin();
   const q = String((await searchParams).q ?? "").trim().toLowerCase();
   const all = await listCourses(db(), actor);
   const courses = q ? all.filter((c) => `${c.title} ${c.code} ${c.term} ${c.teachers}`.toLowerCase().includes(q)) : all;

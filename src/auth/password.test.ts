@@ -82,6 +82,17 @@ describe("admin sign-in outside Canvas (D-047)", () => {
     }
   });
 
+  it("lets a department admin in, who is on no allowlist (D-053)", async () => {
+    const id = await user("chair@byu.test");
+    const [{ id: dept }] = await db.query<{ id: string }>(
+      "insert into departments (institution_id, name) values ($1, 'Business') returning id",
+      [inst],
+    );
+    await db.query("insert into department_members (department_id, user_id, role) values ($1, $2, 'admin')", [dept, id]);
+    const { provider } = fakeProvider({ "chair@byu.test": "right" });
+    expect(await signInWithPassword(db, inst, { email: "chair@byu.test", password: "right" }, provider)).toEqual({ ok: true, userId: id });
+  });
+
   it("prefers the account whose login ID is the email over one that only has it as its email", async () => {
     const owner = await user("nathan@dalaa.test");
     await user("nmcc", "nathan@dalaa.test");
