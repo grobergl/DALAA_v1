@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { aiAccount, balance, creditGrants, spendBetween, weekWindow } from "@/ai/billing";
-import { defaultModels } from "@/ai/models";
+import { currentDefaultModels } from "@/ai/models";
 import { listModels } from "@/ai/openrouter";
 import { usd } from "@/ai/usage";
 import { loginIdLabel } from "@/auth/login-id";
@@ -75,7 +75,7 @@ export async function DalaaPreferences({ actor, place }: { actor: Actor; place: 
     <div className="flex flex-col gap-6">
       <PreferenceSection title="How you pay for AI" note="For all your courses. You can change it any time.">
         <PayChoice place={place} account={account} balance={usd(credit.usd)} />
-        {own && <ModelPicks place={place} account={account} models={await listModels()} defaults={defaultModels()} />}
+        {own && <ModelPicks place={place} account={account} models={await listModels()} defaults={await currentDefaultModels(db())} />}
       </PreferenceSection>
 
       <PreferenceSection

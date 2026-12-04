@@ -55,6 +55,7 @@ Still-open questions are in *Open*, after the list.
 | D-051 | A public landing page again, with the DALAA team's sign-in into /admin | current |
 | D-052 | No Class list to sync: the class list syncs quietly on a teacher's launch | current |
 | D-053 | Departments fund AI; DALAA holds the keys; super admins, department admins, teachers | current |
+| D-054 | DALAA's AI stays on the Vercel AI Gateway, with a ranked model list set in /admin | current |
 
 ---
 
@@ -949,3 +950,21 @@ its best if we handle keys and they handle budget").* Supersedes D-049's
   read-only, following agent-team-kit's IMPERSONATION-SPEC. An authenticator
   app second step comes before real departments join. Security and privacy
   get a full audit before any guardrail claims.
+
+### D-054 · DALAA's AI stays on the Vercel AI Gateway, with a ranked model list set in /admin
+*2026-12-04, Nathan: make the admin panel like MakeTheCase's ("the open router stuff, model costs"), then "can we do the same functions with vercel ai gateway instead of openrouter?" Yes; kept the Gateway.*
+- **DALAA's own AI runs through the Vercel AI Gateway**, as before: no new
+  key or account, no markup on provider prices, billed on Vercel. Its catalog
+  has the prices, context sizes, release dates and per-provider privacy
+  promises MakeTheCase took from OpenRouter, and it falls back between models
+  itself. OpenRouter stays only for a teacher's own key (D-049, D-053).
+- **Admin › Models** (super admins), like MakeTheCase's: one ranked list for
+  chat and one for grading (`ai_models`). #1 answers; #2, #3... are passed to
+  the Gateway as its backups (`providerOptions.gateway.models`), tried in
+  order when one fails. Add from the catalog, refresh prices, test (one
+  question, passes on "Paris"), turn off, remove; never the default. With no
+  list, `CHAT_MODEL` / `GRADER_MODEL` still decide.
+- **A department's pick** (`departments.chat_model` / `grader_model`) comes
+  first while it's still enabled; picking arrives with department budgets.
+- **The AI ledger records the model that answered**, read from the Gateway's
+  routing, so a backup's answer and cost are booked to the backup.
