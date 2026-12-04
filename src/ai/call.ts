@@ -20,6 +20,7 @@ import {
 import type { z } from "zod";
 import type { Db } from "@/db/types";
 import { AiPausedError, aiPaused } from "./billing";
+import { statusOf } from "./openrouter";
 
 /** Who a call was for, so the ledger can be read per course and per student. */
 export type AiCallContext = {
@@ -74,12 +75,37 @@ export function gatewayAnsweredBy(providerMetadata: unknown): string | null {
   return typeof won?.canonicalSlug === "string" ? won.canonicalSlug : null;
 }
 
+export type ErrorKind = "rate_limit" | "server" | "timeout" | "refused" | "credits" | "other";
+
+/** Why a call failed, in MakeTheCase's terms (rate limit / server / other), from its status. */
+export function errorKind(error: unknown): ErrorKind {
+  const status = statusOf(error);
+  if (status === 402) return "credits";
+  if (status === 429) return "rate_limit";
+  if (status !== null && status >= 500) return "server";
+  if (status === 401 || status === 403) return "refused";
+  const e = error as { name?: unknown; message?: unknown } | null;
+  if (e?.name === "AbortError" || e?.name === "TimeoutError" || (typeof e?.message === "string" && /time(d)? ?out|within \d+ s/i.test(e.message))) {
+    return "timeout";
+  }
+  return "other";
+}
+
+/** The model the Gateway asked first, when a backup answered instead (D-054). */
+export function gatewayFellBackFrom(providerMetadata: unknown): string | null {
+  const attempts = (providerMetadata as { gateway?: { routing?: { modelAttempts?: unknown } } } | undefined)?.gateway?.routing?.modelAttempts;
+  if (!Array.isArray(attempts) || attempts.length < 2) return null;
+  const first = attempts[0] as { canonicalSlug?: unknown; success?: unknown };
+  return first?.success === false && typeof first.canonicalSlug === "string" ? first.canonicalSlug : null;
+}
+
 type LedgerRow = {
   model: string;
   ok: boolean;
   usage?: LanguageModelUsage;
   providerMetadata?: unknown;
   billedTo?: "dalaa" | "own_key";
+  errorKind?: ErrorKind;
 };
 
 /**
@@ -89,14 +115,14 @@ type LedgerRow = {
  */
 async function record(db: Db, ctx: AiCallContext, row: LedgerRow): Promise<void> {
   const refused = fellBackFrom(row.providerMetadata);
-  if (refused) await record(db, ctx, { model: refused, ok: false, billedTo: "own_key" });
+  if (refused) await record(db, ctx, { model: refused, ok: false, billedTo: "own_key", errorKind: "refused" });
   try {
     // The payer is the teacher who pays for the course's AI (D-049); a call
     // with no course (a script) has none.
     await db.query(
       `insert into ai_calls (purpose, model, user_id, course_id, ok, input_tokens, output_tokens, cost_usd, generation_id,
-                             payer_id, billed_to)
-       select $1, $2, $3, $4::uuid, $5, $6, $7, $8, $9, p.payer_id, case when p.payer_id is null then null else $10 end
+                             payer_id, billed_to, error_kind, fell_back_from)
+       select $1, $2, $3, $4::uuid, $5, $6, $7, $8, $9, p.payer_id, case when p.payer_id is null then null else $10 end, $11, $12
        from (select (select coalesce(ai_payer_id, created_by) from courses where id = $4::uuid) as payer_id) p`,
       [
         ctx.purpose,
@@ -109,6 +135,8 @@ async function record(db: Db, ctx: AiCallContext, row: LedgerRow): Promise<void>
         gatewayCost(row.providerMetadata),
         generationId(row.providerMetadata),
         row.billedTo ?? billedTo(row.providerMetadata),
+        row.ok ? null : (row.errorKind ?? "other"),
+        row.ok ? gatewayFellBackFrom(row.providerMetadata) : null,
       ],
     );
   } catch (error) {
@@ -130,8 +158,8 @@ function ledger(db: Db, ctx: AiCallContext) {
         const model = typeof answeredBy === "string" ? answeredBy : (gatewayAnsweredBy(e.providerMetadata) ?? e.modelId);
         writes.push(record(db, ctx, { model, ok: true, usage: e.usage, providerMetadata: e.providerMetadata }));
       },
-      onStepError: (e: { modelId: string }) => {
-        writes.push(record(db, ctx, { model: e.modelId, ok: false }));
+      onStepError: (e: { modelId: string; error?: unknown }) => {
+        writes.push(record(db, ctx, { model: e.modelId, ok: false, errorKind: errorKind(e.error) }));
       },
     },
     settled: async () => {
