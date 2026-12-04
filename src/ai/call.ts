@@ -63,6 +63,17 @@ const fellBackFrom = (providerMetadata: unknown): string | null => {
   return typeof from === "string" ? from : null;
 };
 
+/**
+ * The model the AI Gateway's answer came from, when a backup answered for the
+ * one asked (D-054): its routing lists each model it tried, in order.
+ */
+export function gatewayAnsweredBy(providerMetadata: unknown): string | null {
+  const attempts = (providerMetadata as { gateway?: { routing?: { modelAttempts?: unknown } } } | undefined)?.gateway?.routing?.modelAttempts;
+  if (!Array.isArray(attempts)) return null;
+  const won = [...attempts].reverse().find((a: { success?: unknown; canonicalSlug?: unknown }) => a?.success === true);
+  return typeof won?.canonicalSlug === "string" ? won.canonicalSlug : null;
+}
+
 type LedgerRow = {
   model: string;
   ok: boolean;
@@ -116,7 +127,7 @@ function ledger(db: Db, ctx: AiCallContext) {
     callbacks: {
       onLanguageModelCallEnd: (e: { modelId: string; usage: LanguageModelUsage; providerMetadata?: unknown }) => {
         const answeredBy = (e.providerMetadata as { dalaa?: { answeredBy?: unknown } } | undefined)?.dalaa?.answeredBy;
-        const model = typeof answeredBy === "string" ? answeredBy : e.modelId;
+        const model = typeof answeredBy === "string" ? answeredBy : (gatewayAnsweredBy(e.providerMetadata) ?? e.modelId);
         writes.push(record(db, ctx, { model, ok: true, usage: e.usage, providerMetadata: e.providerMetadata }));
       },
       onStepError: (e: { modelId: string }) => {

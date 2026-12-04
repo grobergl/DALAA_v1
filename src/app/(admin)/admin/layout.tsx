@@ -28,6 +28,7 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
         { href: "/admin/departments", label: "Departments" },
         { href: "/admin/teachers", label: "Teachers" },
         { href: "/admin/courses", label: "Courses" },
+        { href: "/admin/models", label: "Models" },
         { href: "/admin/team", label: "Team" },
         { href: "/admin/settings", label: "Settings" },
       ]
