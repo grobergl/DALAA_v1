@@ -1,7 +1,7 @@
 "use server";
 
 import { requireActor } from "@/auth/current";
-import { grantCredit, setDailyAlertUsd, setPaused } from "@/admin/accounts";
+import { grantCredit, setDailyAlertUsd, setOwnKeyAllowed, setPaused } from "@/admin/accounts";
 import { db } from "@/db/client";
 import { back } from "./back";
 
@@ -25,4 +25,16 @@ export async function dailyAlertAction(form: FormData): Promise<void> {
   const actor = await requireActor();
   const raw = String(form.get("amount") ?? "").replace(/[$,\s]/g, "");
   await back("/admin/settings", () => setDailyAlertUsd(db(), actor, raw === "" ? null : Number(raw)), "Saved.");
+}
+
+export async function ownKeyAction(form: FormData): Promise<void> {
+  const actor = await requireActor();
+  const userId = String(form.get("userId"));
+  const allowed = form.get("allowed") === "1";
+  const backTo = form.get("from") === "list" ? "/admin/teachers" : `/admin/teachers/${userId}`;
+  await back(
+    backTo,
+    () => setOwnKeyAllowed(db(), actor, userId, allowed),
+    allowed ? "Their own OpenRouter key is allowed." : "Their own OpenRouter key is off; their courses use DALAA's models.",
+  );
 }

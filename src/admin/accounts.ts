@@ -5,9 +5,11 @@
  * non-admin. Teachers' own pages never come here.
  */
 
+import { can } from "@/auth/access";
 import { everythingForAdmin, type Actor } from "@/db/scope";
 import type { Db } from "@/db/types";
 import type { Billing } from "@/ai/billing";
+import { ownKeyAllowed } from "@/ai/own-key";
 
 export class NotAdminError extends Error {
   constructor() {
@@ -31,6 +33,12 @@ export type TeacherRow = {
   weekUsd: number;
   courses: number;
   lastCallAt: Date | null;
+  /** A super admin turned on their own OpenRouter key (D-053), for them or their department. */
+  ownKeyAllowed: boolean;
+  /** The departments they teach in (D-053). */
+  departments: { id: string; name: string }[];
+  /** Their courses' AI calls that failed in the last 7 days. */
+  failures7: number;
 };
 
 /**
@@ -52,8 +60,19 @@ export async function listTeachers(db: Db, actor: Actor, week: { start: Date; en
     week: string;
     courses: number;
     last_call: Date | null;
+    own_key_allowed: boolean;
+    departments: { id: string; name: string }[] | null;
+    failures7: number;
   }>(
     `select u.id, u.display_name, u.external_id, a.billing, a.key_status, a.paused_at is not null as paused,
+            (coalesce(a.own_key_allowed, false)
+             or exists (select 1 from department_members m join departments d on d.id = m.department_id
+                         where m.user_id = u.id and m.role = 'teacher' and d.own_key_allowed)) as own_key_allowed,
+            (select json_agg(json_build_object('id', d.id, 'name', d.name) order by d.name)
+               from department_members m join departments d on d.id = m.department_id
+              where m.user_id = u.id and m.role = 'teacher') as departments,
+            (select count(*) from ai_calls c
+              where c.payer_id = u.id and not c.ok and c.created_at > now() - interval '7 days')::int as failures7,
             a.weekly_cap_usd::text,
             (select coalesce(sum(amount_usd), 0) from credit_grants g where g.user_id = u.id)::text as granted,
             (select coalesce(sum(cost_usd), 0) from ai_calls c where c.payer_id = u.id and c.billed_to = 'dalaa')::text as spent,
@@ -84,7 +103,20 @@ export async function listTeachers(db: Db, actor: Actor, week: { start: Date; en
     weekUsd: Number(r.week),
     courses: r.courses,
     lastCallAt: r.last_call,
+    ownKeyAllowed: r.own_key_allowed,
+    departments: r.departments ?? [],
+    failures7: r.failures7,
   }));
+}
+
+/** Super admins: turn a teacher's own OpenRouter key on or off (D-053). Off: their courses use DALAA's models. */
+export async function setOwnKeyAllowed(db: Db, actor: Actor, userId: string, allowed: boolean): Promise<void> {
+  if (!can(actor).allowOwnKeys) throw new NotAdminError();
+  await db.query(
+    `insert into ai_accounts (user_id, own_key_allowed) values ($1, $2)
+     on conflict (user_id) do update set own_key_allowed = excluded.own_key_allowed, updated_at = now()`,
+    [userId, allowed],
+  );
 }
 
 export type TeacherCourse = { courseId: string; title: string; code: string; term: string; pays: boolean; usd30: number };
@@ -94,7 +126,14 @@ export async function teacherForAdmin(
   db: Db,
   actor: Actor,
   userId: string,
-): Promise<{ name: string; loginId: string; email: string | null; courses: TeacherCourse[] } | null> {
+): Promise<{
+  name: string;
+  loginId: string;
+  email: string | null;
+  courses: TeacherCourse[];
+  departments: string[];
+  ownKeyAllowed: boolean;
+} | null> {
   const scope = everythingForAdmin(actor);
   const [user] = await db.query<{ display_name: string; external_id: string; email: string | null }>(
     `select display_name, external_id, email from users u where (${scope.text}) and u.id = $${scope.values.length + 1}`,
@@ -110,10 +149,17 @@ export async function teacherForAdmin(
       order by c.term desc, c.title`,
     [userId],
   );
+  const departments = await db.query<{ name: string }>(
+    `select d.name from department_members m join departments d on d.id = m.department_id
+      where m.user_id = $1 and m.role = 'teacher' order by d.name`,
+    [userId],
+  );
   return {
     name: user.display_name,
     loginId: user.external_id,
     email: user.email,
+    departments: departments.map((d) => d.name),
+    ownKeyAllowed: await ownKeyAllowed(db, userId),
     courses: courses.map((c) => ({ courseId: c.id, title: c.title, code: c.code, term: c.term, pays: c.pays, usd30: Number(c.usd30) })),
   };
 }

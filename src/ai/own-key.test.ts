@@ -9,7 +9,7 @@ import { aiAccount } from "./billing";
 import { gatewayCost, generateReply, streamReply } from "./call";
 import { aiFor } from "./models";
 import { checkKey, keyProblem, statusOf, withFallback } from "./openrouter";
-import { decideLater, markKeyFailed, ownKey, recheckKey, saveOwnKey, setOwnModels, switchToDalaaCredits } from "./own-key";
+import { decideLater, markKeyFailed, OWN_KEY_OFF, ownKey, recheckKey, saveOwnKey, setOwnModels, switchToDalaaCredits } from "./own-key";
 
 const KEY = "sk-or-v1-abcdefghijklmnop1234";
 const usage = {
@@ -70,6 +70,8 @@ describe("a teacher's own OpenRouter key", () => {
   beforeEach(async () => {
     await db.query("delete from ai_calls");
     await db.query("delete from ai_accounts");
+    // A super admin turned on this teacher's own key (D-053); the test below turns it off.
+    await db.query("insert into ai_accounts (user_id, own_key_allowed) values ($1, true)", [prof.userId]);
   });
 
   const ledger = () =>
@@ -90,6 +92,22 @@ describe("a teacher's own OpenRouter key", () => {
     expect(row.key_ciphertext).not.toContain(KEY);
     expect(await aiAccount(db, prof.userId)).toMatchObject({ billing: "own_key", keyLast4: "1234", keyStatus: "ok" });
     expect(await ownKey(db, prof.userId)).toEqual({ key: KEY, chatModel: null, graderModel: null });
+  });
+
+  it("is off unless a super admin allowed it, for the teacher or their department (D-053)", async () => {
+    await saveOwnKey(db, prof, KEY, respond(200, { data: {} }));
+    await db.query("update ai_accounts set own_key_allowed = false where user_id = $1", [prof.userId]);
+    // Saved before, but off now: DALAA's models, and no new key is taken.
+    expect(await ownKey(db, prof.userId)).toBeNull();
+    expect(await saveOwnKey(db, prof, KEY, respond(200, { data: {} }))).toEqual({ ok: false, reason: OWN_KEY_OFF });
+    // Allowed for a department they teach in: on again.
+    const [{ id: dept }] = await db.query<{ id: string }>(
+      "insert into departments (institution_id, name, own_key_allowed) values ($1, 'Own keys', true) returning id",
+      [prof.institutionId],
+    );
+    await db.query("insert into department_members (department_id, user_id, role) values ($1, $2, 'teacher')", [dept, prof.userId]);
+    expect(await ownKey(db, prof.userId)).toEqual({ key: KEY, chatModel: null, graderModel: null });
+    await db.query("delete from departments where id = $1", [dept]);
   });
 
   it("doesn't keep a key OpenRouter refused", async () => {
