@@ -94,6 +94,16 @@ describe("departments", () => {
     await updateDepartment(db, root, history, { name: "History", canvasAccountId: "7" });
     await resolveCourseDepartment(db, course, "7");
     expect((await departmentOf(course)).department_id).toBeNull();
+    // Adding them back by hand brings their courses back.
+    await updateDepartment(db, root, history, { name: "History", canvasAccountId: null });
+    await addMember(db, root, history, "prof", "teacher");
+    expect(await departmentOf(course)).toEqual({ department_id: history, department_set_by: "auto" });
+  });
+
+  it("says in words when a name or sub-account is taken", async () => {
+    await createDepartment(db, root, { name: "Business", canvasAccountId: "118" });
+    await expect(createDepartment(db, root, { name: "Business" })).rejects.toThrow("already a department with that name");
+    await expect(createDepartment(db, root, { name: "Law", canvasAccountId: "118" })).rejects.toThrow("Canvas sub-account");
   });
 
   it("keeps a department chosen by hand over Canvas", async () => {

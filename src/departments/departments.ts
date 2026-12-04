@@ -16,6 +16,18 @@ import { can } from "@/auth/access";
 import { and, departmentsForAdmin, type Actor } from "@/db/scope";
 import type { Db } from "@/db/types";
 
+/** A name or Canvas sub-account another department already has, in words. */
+function friendly(error: unknown): unknown {
+  const e = error as { code?: string; constraint_name?: string; message?: string };
+  if (e?.code !== "23505") return error;
+  const which = `${e.constraint_name ?? ""} ${e.message ?? ""}`;
+  return new Error(
+    which.includes("canvas_account")
+      ? "Another department already has that Canvas sub-account."
+      : "There's already a department with that name.",
+  );
+}
+
 export class NotAllowedError extends Error {
   constructor() {
     super("You can't change that department");
@@ -77,10 +89,12 @@ export async function createDepartment(
   if (!can(actor).manageDepartments) throw new NotAllowedError();
   const name = input.name.trim();
   if (!name) throw new Error("Give the department a name");
-  const [row] = await db.query<{ id: string }>(
-    `insert into departments (institution_id, name, canvas_account_id, created_by) values ($1, $2, $3, $4) returning id`,
-    [actor.institutionId, name, canvasValue(input.canvasAccountId), actor.userId],
-  );
+  const [row] = await db
+    .query<{ id: string }>(
+      `insert into departments (institution_id, name, canvas_account_id, created_by) values ($1, $2, $3, $4) returning id`,
+      [actor.institutionId, name, canvasValue(input.canvasAccountId), actor.userId],
+    )
+    .catch((e: unknown) => Promise.reject(friendly(e)));
   // Courses already in that sub-account join now, not on their next launch.
   if (row && input.canvasAccountId) await reresolveCourses(db, actor.institutionId);
   return row.id;
@@ -96,12 +110,14 @@ export async function updateDepartment(
   if (!can(actor).manageDepartments) throw new NotAllowedError();
   const name = input.name.trim();
   if (!name) throw new Error("Give the department a name");
-  await db.query("update departments set name = $3, canvas_account_id = $4 where id = $1 and institution_id = $2", [
-    departmentId,
-    actor.institutionId,
-    name,
-    canvasValue(input.canvasAccountId),
-  ]);
+  await db
+    .query("update departments set name = $3, canvas_account_id = $4 where id = $1 and institution_id = $2", [
+      departmentId,
+      actor.institutionId,
+      name,
+      canvasValue(input.canvasAccountId),
+    ])
+    .catch((e: unknown) => Promise.reject(friendly(e)));
   await reresolveCourses(db, actor.institutionId);
 }
 
@@ -150,7 +166,17 @@ export async function addMember(
        on conflict do nothing`,
       [departmentId, user.id, role, actor.userId],
     );
-    if (role === "teacher") await reresolveCourses(tx, actor.institutionId);
+    if (role === "teacher") {
+      // Adding a teacher by hand brings in their courses, including ones a removal had kept out.
+      await tx.query(
+        `update courses c set department_set_by = null
+          where c.department_set_by = 'admin' and c.department_id is null
+            and exists (select 1 from course_members cm
+                         where cm.course_id = c.id and cm.user_id = $1 and cm.role = 'instructor' and cm.status = 'active')`,
+        [user.id],
+      );
+      await reresolveCourses(tx, actor.institutionId);
+    }
     return { ok: true as const, userId: user.id };
   });
 }
@@ -251,3 +277,62 @@ async function resolve(db: Db, by: "id" | "institution_id", value: string): Prom
     [value],
   );
 }
+
+export type Member = { userId: string; name: string; loginId: string };
+
+export type DepartmentDetail = {
+  id: string;
+  name: string;
+  canvasAccountId: string | null;
+  admins: Member[];
+  teachers: Member[];
+  courses: { courseId: string; code: string; title: string; term: string; teachers: string; byHand: boolean }[];
+};
+
+/** One department with its people and courses, or null if this person can't manage it. */
+export async function getDepartment(db: Db, actor: Actor, departmentId: string): Promise<DepartmentDetail | null> {
+  if (!UUID.test(departmentId) || !can(actor).manageDepartment(departmentId)) return null;
+  const [dept] = await db.query<{ id: string; name: string; canvas_account_id: string | null }>(
+    "select id, name, canvas_account_id from departments where id = $1 and institution_id = $2",
+    [departmentId, actor.institutionId],
+  );
+  if (!dept) return null;
+  const [members, courses] = await Promise.all([
+    db.query<{ user_id: string; display_name: string; external_id: string; role: MemberRole }>(
+      `select m.user_id, u.display_name, u.external_id, m.role
+         from department_members m join users u on u.id = m.user_id
+        where m.department_id = $1
+        order by lower(u.display_name), u.external_id`,
+      [departmentId],
+    ),
+    db.query<{ id: string; code: string; title: string; term: string; teachers: string | null; set_by: string | null }>(
+      `select c.id, c.code, c.title, c.term, c.department_set_by as set_by,
+              (select string_agg(u.display_name, ', ' order by u.display_name)
+                 from course_members cm join users u on u.id = cm.user_id
+                where cm.course_id = c.id and cm.role = 'instructor' and cm.status = 'active') as teachers
+         from courses c
+        where c.department_id = $1
+        order by c.term desc, c.code, c.title`,
+      [departmentId],
+    ),
+  ]);
+  const of = (role: MemberRole) =>
+    members.filter((m) => m.role === role).map((m) => ({ userId: m.user_id, name: m.display_name, loginId: m.external_id }));
+  return {
+    id: dept.id,
+    name: dept.name,
+    canvasAccountId: dept.canvas_account_id,
+    admins: of("admin"),
+    teachers: of("teacher"),
+    courses: courses.map((c) => ({
+      courseId: c.id,
+      code: c.code,
+      title: c.title,
+      term: c.term,
+      teachers: c.teachers ?? "",
+      byHand: c.set_by === "admin",
+    })),
+  };
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { requireActor } from "@/auth/current";
 import { aiAccount, balance, spendBetween, weekWindow } from "@/ai/billing";
 import { lastDays, spendSummary, usd } from "@/ai/usage";
 import { listGrants, MAX_GRANT_USD, teacherForAdmin } from "@/admin/accounts";
@@ -11,6 +10,7 @@ import { Button, inputStyles, PageHeader } from "@/components/ui";
 import { db } from "@/db/client";
 import { Panel, StatTile } from "@/results/insights-charts";
 import { grantCreditAction, pauseAction } from "../../actions";
+import { requireSuperAdmin } from "../../guard";
 
 export const metadata: Metadata = { title: "Teacher" };
 
@@ -18,7 +18,7 @@ const DAYS = 30;
 
 /** One teacher: how they pay, credit and its history, pause, their courses and spend. */
 export default async function AdminTeacherPage({ params, searchParams }: PageProps<"/admin/teachers/[userId]">) {
-  const actor = await requireActor();
+  const actor = await requireSuperAdmin();
   const { userId } = await params;
   const sp = await searchParams;
   const teacher = await teacherForAdmin(db(), actor, userId);

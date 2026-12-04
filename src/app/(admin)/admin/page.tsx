@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { requireActor } from "@/auth/current";
 import { weekWindow } from "@/ai/billing";
 import { lastDays, spendSummary, usd } from "@/ai/usage";
 import { dailyAlertUsd, listTeachers } from "@/admin/accounts";
@@ -8,6 +7,7 @@ import { PageHeader } from "@/components/ui";
 import { SpendPanels } from "@/components/spend";
 import { db } from "@/db/client";
 import { BarRow, Panel, StatTile, share } from "@/results/insights-charts";
+import { superAdminOrDepartment } from "./guard";
 
 export const metadata: Metadata = { title: "Overview" };
 
@@ -15,7 +15,7 @@ const DAYS = 30;
 
 /** What DALAA paid for AI: today, this week, the last 30 days; and who's on fire. */
 export default async function AdminOverviewPage() {
-  const actor = await requireActor();
+  const actor = await superAdminOrDepartment();
   const now = new Date();
   const week = weekWindow(now);
   const today = new Date(now.getTime() - 86_400_000);

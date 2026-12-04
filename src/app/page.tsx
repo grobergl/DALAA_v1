@@ -13,6 +13,7 @@ import { listTakenCourses } from "@/courses/queries";
 import { db } from "@/db/client";
 import { findTool } from "@/tools/catalog";
 import { signOut } from "./sign-in/actions";
+import { can } from "@/auth/access";
 
 export const metadata: Metadata = {
   title: { absolute: "DALAA" },
@@ -42,6 +43,8 @@ export default async function Home({ searchParams }: PageProps<"/">) {
   const actor = await currentActor();
   if (!actor) return <Landing />;
   if (actor.isStaff) redirect("/courses");
+  // A department admin who doesn't teach (D-053): their home is the admin portal.
+  if (can(actor).adminPortal) redirect("/admin");
   const [taken, assignments] = await Promise.all([listTakenCourses(db(), actor), listStudentAssignments(db(), actor)]);
   const { course } = await searchParams;
   const only = taken.filter((c) => c.id === course);
