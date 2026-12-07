@@ -44,7 +44,7 @@ describe("adminNav", () => {
   it("gives super admins every admin page, in groups", () => {
     const groups = adminNav({ superAdmin: true, departmentCount: 0 });
     expect(groups.map((g) => g.label)).toEqual(["DALAA"]);
-    expect(hrefs(groups)).toEqual(["/admin", "/admin/departments", "/admin/models"]);
+    expect(hrefs(groups)).toEqual(["/admin", "/admin/departments"]);
     expect(currentPortalLink(groups, "/admin")).toBe("/admin");
     expect(currentPortalLink(groups, "/admin/courses")).toBe("/admin/departments");
     expect(currentPortalLink(groups, "/admin/teachers/t1")).toBe("/admin/departments");
@@ -68,7 +68,8 @@ describe("adminNav", () => {
 describe("superuserNav", () => {
   it("links the DALAA team's pages, with known icons", () => {
     const groups = superuserNav();
-    expect(hrefs(groups)).toEqual(["/superuser/people", "/superuser/settings"]);
+    expect(hrefs(groups)).toEqual(["/superuser/feedback", "/superuser/models", "/superuser/people", "/superuser/settings"]);
+    expect(currentPortalLink(groups, "/superuser/feedback/abc")).toBe("/superuser/feedback");
     expect(currentPortalLink(groups, "/superuser/people")).toBe("/superuser/people");
     for (const link of groups.flatMap((g) => g.links)) expect(PORTAL_ICONS).toContain(link.icon);
   });

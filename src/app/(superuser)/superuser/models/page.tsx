@@ -28,12 +28,12 @@ const PURPOSES: { purpose: Purpose; title: string; note: string }[] = [
 ];
 
 /**
- * Admin › Models (D-054), laid out like MakeTheCase's: which models DALAA's
+ * Superuser › Models (D-054, moved by D-057), laid out like MakeTheCase's: which models DALAA's
  * own AI uses through the AI Gateway, in order (#1 answers, the rest are
  * backups), with today's prices and a quick test. One list for chat and one
  * for grading, switched at the top. Super admins only.
  */
-export default async function ModelsPage({ searchParams }: PageProps<"/admin/models">) {
+export default async function ModelsPage({ searchParams }: PageProps<"/superuser/models">) {
   await requireSuperUser();
   const sp = await searchParams;
   const purpose: Purpose = sp.for === "grader" ? "grader" : "chat";
@@ -69,7 +69,7 @@ export default async function ModelsPage({ searchParams }: PageProps<"/admin/mod
           {PURPOSES.map((p) => (
             <Link
               key={p.purpose}
-              href={p.purpose === "grader" ? "/admin/models?for=grader" : "/admin/models"}
+              href={p.purpose === "grader" ? "/superuser/models?for=grader" : "/superuser/models"}
               aria-current={p.purpose === purpose ? "page" : undefined}
               className={`rounded-control px-3 py-1 text-sm font-medium ${p.purpose === purpose ? "bg-surface text-text shadow-sm" : "text-muted hover:text-text"}`}
             >

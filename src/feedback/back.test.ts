@@ -13,13 +13,13 @@ describe("feedbackBack", () => {
   it("round-trips through a report's link", () => {
     const from = `/courses/${course}/help?feedback=mine&type=bug#feedback`;
     const href = reportHref("abc", from);
-    expect(href.startsWith("/settings/feedback/abc?from=")).toBe(true);
+    expect(href.startsWith("/superuser/feedback/abc?from=")).toBe(true);
     expect(feedbackBack(new URL(href, "http://x").searchParams.get("from") ?? undefined).href).toBe(from);
   });
 
   it("falls back to the inbox for anything else", () => {
     for (const from of [undefined, ["a", "b"], "", "https://evil.example/courses", "//evil.example", `/courses/${course}/results`, `/courses/${course}/help/../../x`, "/\\evil.example"]) {
-      expect(feedbackBack(from)).toEqual({ href: "/settings/feedback", label: "‹ All feedback reports" });
+      expect(feedbackBack(from)).toEqual({ href: "/superuser/feedback", label: "‹ All feedback reports" });
     }
   });
 });

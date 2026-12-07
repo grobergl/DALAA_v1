@@ -1,11 +1,11 @@
 "use server";
 
-import { requireActor } from "@/auth/current";
+import { requireSuperUser } from "@/auth/guards";
 import { addModel, listModels, refreshPrices, removeModel, setEnabled, setRank, testModel, type Purpose } from "@/ai/model-list";
 import { db } from "@/db/client";
 import { back } from "@/components/portal-back";
 
-const PAGE = "/admin/models";
+const PAGE = "/superuser/models";
 const text = (form: FormData, key: string) => String(form.get(key) ?? "").trim();
 const purpose = (form: FormData): Purpose => (form.get("purpose") === "grader" ? "grader" : "chat");
 const listPath = (p: Purpose) => (p === "grader" ? `${PAGE}?for=grader` : PAGE);
@@ -17,7 +17,7 @@ async function pageOf(id: string): Promise<string> {
 }
 
 export async function addModelAction(form: FormData): Promise<void> {
-  const actor = await requireActor();
+  const actor = await requireSuperUser();
   await back(
     listPath(purpose(form)),
     async () => {
@@ -28,23 +28,23 @@ export async function addModelAction(form: FormData): Promise<void> {
 }
 
 export async function setRankAction(form: FormData): Promise<void> {
-  const actor = await requireActor();
+  const actor = await requireSuperUser();
   await back(await pageOf(text(form, "id")), () => setRank(db(), actor, text(form, "id"), Number(text(form, "rank"))), "Order saved.");
 }
 
 export async function setEnabledAction(form: FormData): Promise<void> {
-  const actor = await requireActor();
+  const actor = await requireSuperUser();
   const on = form.get("enabled") === "1";
   await back(await pageOf(text(form, "id")), () => setEnabled(db(), actor, text(form, "id"), on), on ? "Turned on." : "Turned off.");
 }
 
 export async function removeModelAction(form: FormData): Promise<void> {
-  const actor = await requireActor();
+  const actor = await requireSuperUser();
   await back(await pageOf(text(form, "id")), () => removeModel(db(), actor, text(form, "id")), "Removed.");
 }
 
 export async function testModelAction(form: FormData): Promise<void> {
-  const actor = await requireActor();
+  const actor = await requireSuperUser();
   await back(
     await pageOf(text(form, "id")),
     async () => {
@@ -56,7 +56,7 @@ export async function testModelAction(form: FormData): Promise<void> {
 
 /** Tests the models the table shows (MakeTheCase's "Test all", over the filtered list), one after another. */
 export async function testShownAction(form: FormData): Promise<void> {
-  const actor = await requireActor();
+  const actor = await requireSuperUser();
   const ids = new Set(form.getAll("id").map(String));
   await back(
     await pageOf([...ids][0] ?? ""),
@@ -76,7 +76,7 @@ export async function testShownAction(form: FormData): Promise<void> {
 }
 
 export async function refreshPricesAction(form: FormData): Promise<void> {
-  const actor = await requireActor();
+  const actor = await requireSuperUser();
   await back(
     listPath(purpose(form)),
     async () => {

@@ -19,6 +19,8 @@ const nextConfig: NextConfig = {
       // who isn't a super user gets the same 404 there as they got here.
       { source: "/admin/team", destination: "/superuser/people", permanent: true },
       { source: "/admin/settings", destination: "/superuser/settings", permanent: true },
+      { source: "/admin/models", destination: "/superuser/models", permanent: true },
+      { source: "/settings/feedback/:rest*", destination: "/superuser/feedback/:rest*", permanent: true },
     ];
   },
 };

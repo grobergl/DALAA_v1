@@ -37,10 +37,10 @@ export default async function SuperuserSettingsPage({ searchParams }: PageProps<
             <dt className="text-sm text-muted">Grading and drafting</dt>
             <dd translate="no">{models.grader}</dd>
           </dl>
-          <Link href="/admin/models" className="text-accent-text hover:underline">Change them on Models</Link>
+          <Link href="/superuser/models" className="text-accent-text hover:underline">Change them on Models</Link>
         </Panel>
         <Panel title="Feedback reports">
-          <Link href="/settings/feedback" className="text-accent-text hover:underline">See what people sent with the Feedback button</Link>
+          <Link href="/superuser/feedback" className="text-accent-text hover:underline">See what people sent with the Feedback button</Link>
         </Panel>
       </div>
     </>
