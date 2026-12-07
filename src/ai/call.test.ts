@@ -4,7 +4,7 @@ import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { testDb } from "@/test/db";
 import type { Db } from "@/db/types";
-import { gatewayCost, generateReply, generateStructured, streamReply } from "./call";
+import { gatewayCost, generateReply, generateStructured, latencyMs, streamReply } from "./call";
 
 const usage = {
   inputTokens: { total: 12, noCache: 12, cacheRead: undefined, cacheWrite: undefined },
@@ -119,6 +119,29 @@ describe("AI calls", () => {
     ]);
   });
 
+  it("records how long an answered call took, and NULL (not 0) for a failed one", async () => {
+    const slow = new MockLanguageModelV4({
+      modelId: "test/model",
+      doGenerate: async (options) => {
+        await new Promise((resolve) => setTimeout(resolve, 30));
+        return replying("Hello").doGenerate(options);
+      },
+    });
+    await generateReply(db, slow, { purpose: "chat.reply" }, { prompt: "Hi" });
+    const { done } = streamReply(db, replying("one two"), { purpose: "chat.reply" }, { prompt: "Count" });
+    await done;
+    await expect(generateReply(db, failing, { purpose: "chat.reply" }, { prompt: "Hi" })).rejects.toThrow(/provider down/);
+    const latencies = await db.query<{ ok: boolean; latency_ms: number | null }>("select ok, latency_ms from ai_calls order by created_at");
+    expect(latencies[0].latency_ms).toBeGreaterThanOrEqual(25);
+    expect(latencies[1].latency_ms).toEqual(expect.any(Number));
+    expect(latencies.filter((r) => !r.ok).length).toBeGreaterThan(0);
+    for (const row of latencies.filter((r) => !r.ok)) expect(row.latency_ms).toBeNull();
+  });
+
+  it("refuses a negative latency in the ledger", async () => {
+    await expect(db.query("insert into ai_calls (purpose, model, ok, latency_ms) values ('chat', 'm', true, -1)")).rejects.toThrow();
+  });
+
   it("records the gateway's cost and generation id when it reports them", async () => {
     const model = replying("ok", { gateway: { cost: "0.000321", generationId: "gen_1" } });
     await generateReply(db, model, { purpose: "draft" }, { prompt: "x" });
@@ -224,6 +247,17 @@ describe("AI calls", () => {
     await expect(
       db.query("insert into ai_calls (purpose, model, ok, cost_usd) values ('chat', 'm', true, -1)"),
     ).rejects.toThrow(/check constraint/);
+  });
+});
+
+describe("latencyMs", () => {
+  it("rounds a measurement and keeps anything unusable unknown", () => {
+    expect(latencyMs(1234.6)).toBe(1235);
+    expect(latencyMs(0)).toBe(0);
+    expect(latencyMs(undefined)).toBeNull();
+    expect(latencyMs(null)).toBeNull();
+    expect(latencyMs(-5)).toBeNull();
+    expect(latencyMs(Number.NaN)).toBeNull();
   });
 });
 

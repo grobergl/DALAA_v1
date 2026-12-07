@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { purposeLabel } from "@/ai/billing";
-import { errorKindLabel, LOG_LIMIT, loggedModels, recentCalls } from "@/ai/logs";
+import { errorKindLabel, latencyLabel, LOG_LIMIT, loggedModels, recentCalls } from "@/ai/logs";
 import { usd } from "@/ai/usage";
 import { requireSuperUser } from "@/auth/guards";
 import { LocalTime } from "@/components/local-time";
@@ -17,7 +17,7 @@ const count = (n: number | null) => (n === null ? "—" : n.toLocaleString("en-U
 
 /**
  * The most recent AI calls, one row each (D-057): when, what for, which
- * model, whose course, whether it answered, tokens and cost. Filters for a
+ * model, whose course, whether it answered, how long it took, tokens and cost. Filters for a
  * department, a model, and failures only. Super users only.
  */
 export default async function LogsPage({ searchParams }: PageProps<"/superuser/logs">) {
@@ -80,7 +80,7 @@ export default async function LogsPage({ searchParams }: PageProps<"/superuser/l
         </EmptyState>
       ) : (
         <div className="relative overflow-x-auto rounded-panel border border-border bg-surface">
-          <table className="w-full min-w-[56rem] text-left text-sm">
+          <table className="w-full min-w-[62rem] text-left text-sm">
             <thead className="border-b border-border text-xs tracking-wide text-muted uppercase">
               <tr>
                 <th className="px-3 py-2 font-bold">Time</th>
@@ -89,6 +89,7 @@ export default async function LogsPage({ searchParams }: PageProps<"/superuser/l
                 <th className="px-3 py-2 font-bold">Department</th>
                 <th className="px-3 py-2 font-bold">Course</th>
                 <th className="px-3 py-2 font-bold">Result</th>
+                <th className="px-3 py-2 text-right font-bold">Time taken</th>
                 <th className="px-3 py-2 text-right font-bold">Tokens in</th>
                 <th className="px-3 py-2 text-right font-bold">Tokens out</th>
                 <th className="px-3 py-2 text-right font-bold">Cost</th>
@@ -113,6 +114,7 @@ export default async function LogsPage({ searchParams }: PageProps<"/superuser/l
                       <span className="font-bold text-danger">{errorKindLabel(c.errorKind)}</span>
                     )}
                   </td>
+                  <td className="px-3 py-2 text-right whitespace-nowrap tabular-nums">{latencyLabel(c.latencyMs)}</td>
                   <td className="px-3 py-2 text-right tabular-nums">{count(c.inputTokens)}</td>
                   <td className="px-3 py-2 text-right tabular-nums">{count(c.outputTokens)}</td>
                   <td className="px-3 py-2 text-right tabular-nums">
