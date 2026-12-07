@@ -14,6 +14,7 @@
  */
 
 import { can } from "@/auth/access";
+import { audit } from "@/auth/audit";
 import { and, departmentsForAdmin, type Actor } from "@/db/scope";
 import type { Db } from "@/db/types";
 import { courseBudgets, departmentBudgets, type Budget } from "./budget";
@@ -199,23 +200,25 @@ export async function addMember(
       );
       if (elsewhere) return { ok: false as const, reason: "in-another-department" as const };
     }
-    await tx.query(
-      `insert into department_members (department_id, user_id, role, added_by) values ($1, $2, $3, $4)
-       on conflict do nothing`,
-      [departmentId, user.id, role, actor.userId],
-    );
-    if (role === "teacher") {
-      // Adding a teacher by hand brings in their courses, including ones a removal had kept out.
-      await tx.query(
-        `update courses c set department_set_by = null
-          where c.department_set_by = 'admin'
-            and (c.department_id is null or c.department_id = ${dalaDepartment("c.institution_id")})
-            and exists (select 1 from course_members cm
-                         where cm.course_id = c.id and cm.user_id = $1 and cm.role = 'instructor' and cm.status = 'active')`,
-        [user.id],
-      );
-      await reresolveCourses(tx, actor.institutionId);
+    if (role === "admin") {
+      await grantAdmin(tx, actor, departmentId, user.id);
+      return { ok: true as const, userId: user.id };
     }
+    await tx.query(
+      `insert into department_members (department_id, user_id, role, added_by) values ($1, $2, 'teacher', $3)
+       on conflict do nothing`,
+      [departmentId, user.id, actor.userId],
+    );
+    // Adding a teacher by hand brings in their courses, including ones a removal had kept out.
+    await tx.query(
+      `update courses c set department_set_by = null
+        where c.department_set_by = 'admin'
+          and (c.department_id is null or c.department_id = ${dalaDepartment("c.institution_id")})
+          and exists (select 1 from course_members cm
+                       where cm.course_id = c.id and cm.user_id = $1 and cm.role = 'instructor' and cm.status = 'active')`,
+      [user.id],
+    );
+    await reresolveCourses(tx, actor.institutionId);
     return { ok: true as const, userId: user.id };
   });
 }
@@ -229,21 +232,49 @@ export async function removeMember(db: Db, actor: Actor, departmentId: string, u
   const access = can(actor);
   if (role === "admin" ? !access.superAdmin : !access.manageDepartment(departmentId)) throw new NotAllowedError();
   await db.transaction(async (tx) => {
-    await tx.query("delete from department_members where department_id = $1 and user_id = $2 and role = $3", [
+    if (role === "admin") return revokeAdmin(tx, actor, departmentId, userId);
+    await tx.query("delete from department_members where department_id = $1 and user_id = $2 and role = 'teacher'", [
       departmentId,
       userId,
-      role,
     ]);
-    if (role === "teacher") {
-      await tx.query(
-        `update courses c set department_id = ${dalaDepartment("c.institution_id")}, department_set_by = 'admin'
-          where c.department_id = $1
-            and exists (select 1 from course_members cm
-                         where cm.course_id = c.id and cm.user_id = $2 and cm.role = 'instructor')`,
-        [departmentId, userId],
-      );
-    }
+    await tx.query(
+      `update courses c set department_id = ${dalaDepartment("c.institution_id")}, department_set_by = 'admin'
+        where c.department_id = $1
+          and exists (select 1 from course_members cm
+                       where cm.course_id = c.id and cm.user_id = $2 and cm.role = 'instructor')`,
+      [departmentId, userId],
+    );
   });
+}
+
+/**
+ * Make someone an admin of a department, and audit it (D-057). Super users
+ * only; the department must be in their institution. No row and no audit
+ * entry when they already were one.
+ */
+export async function grantAdmin(db: Db, actor: Actor, departmentId: string, userId: string): Promise<void> {
+  if (!can(actor).superAdmin) throw new NotAllowedError();
+  const added = await db.query<{ name: string }>(
+    `insert into department_members (department_id, user_id, role, added_by)
+     select d.id, u.id, 'admin', $4 from departments d, users u
+      where d.id = $1 and d.institution_id = $3 and u.id = $2 and u.institution_id = $3
+     on conflict do nothing
+     returning (select name from departments where id = $1) as name`,
+    [departmentId, userId, actor.institutionId, actor.userId],
+  );
+  if (added.length) await audit(db, "admin_added", actor.userId, userId, null, { departmentId, department: added[0].name });
+}
+
+/** Stop someone being an admin of a department, and audit it. Super users only. */
+export async function revokeAdmin(db: Db, actor: Actor, departmentId: string, userId: string): Promise<void> {
+  if (!can(actor).superAdmin) throw new NotAllowedError();
+  const removed = await db.query<{ name: string }>(
+    `delete from department_members m using departments d
+      where m.department_id = d.id and d.institution_id = $3 and m.department_id = $1 and m.user_id = $2 and m.role = 'admin'
+     returning d.name`,
+    [departmentId, userId, actor.institutionId],
+  );
+  if (removed.length) await audit(db, "admin_removed", actor.userId, userId, null, { departmentId, department: removed[0].name });
 }
 
 /**

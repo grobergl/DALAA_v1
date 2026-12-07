@@ -30,7 +30,7 @@ export default async function DepartmentTeachers({ params, searchParams }: PageP
           canView={() => false}
           empty="No teachers added by hand yet."
         >
-          <AddPerson departmentId={dept.id} role="teacher" label="Add a teacher" placeholder="Login ID or email" />
+          <AddPerson departmentId={dept.id} label="Add a teacher" placeholder="Login ID or email" />
         </People>
       </Panel>
       <Panel

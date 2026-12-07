@@ -1,14 +1,18 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { can } from "@/auth/access";
 import { requireDepartmentAdmin } from "@/auth/guards";
 import { PageHeader } from "@/components/ui";
 import { Notices } from "@/components/portal-notices";
 import { Panel } from "@/results/insights-charts";
-import { AddPerson, departmentFor, People } from "../panels";
+import { departmentFor, People } from "../panels";
 
 export const metadata: Metadata = { title: "Admins" };
 
-/** Who manages the department here. Only the DALAA team adds or removes them. */
+/**
+ * Who manages the department here. Only the DALAA team adds or removes them,
+ * on People in the superuser portal (D-057); this page only lists them.
+ */
 export default async function DepartmentAdmins({ params, searchParams }: PageProps<"/admin/d/[departmentId]/admins">) {
   const { departmentId } = await params;
   const actor = await requireDepartmentAdmin(departmentId);
@@ -20,20 +24,27 @@ export default async function DepartmentAdmins({ params, searchParams }: PagePro
     <>
       <PageHeader
         title="Admins"
-        description={superUser ? `They manage ${dept.name} here: its budget, its models, its teachers and its courses.` : "Ask the DALAA team to add or remove an admin."}
+        description={`They manage ${dept.name} here: its budget, its models, its teachers and its courses.`}
       />
       <Notices sp={sp} />
-      <Panel title="Admins" note="They manage this department here: its budget, its models, its teachers and its courses.">
+      <Panel title="Admins">
         <People
           departmentId={dept.id}
           role="admin"
           people={dept.admins}
-          canChange={superUser}
+          canChange={false}
           canView={(id) => superUser && id !== actor.userId}
           empty="No admins yet."
-        >
-          {superUser && <AddPerson departmentId={dept.id} role="admin" label="Add an admin" placeholder="Their email" />}
-        </People>
+        />
+        <p className="text-sm text-muted">
+          {superUser ? (
+            <Link href="/superuser/people" className="text-accent-text hover:underline">
+              Add or remove admins on People in the superuser portal
+            </Link>
+          ) : (
+            "Ask the DALAA team to add or remove an admin."
+          )}
+        </p>
       </Panel>
     </>
   );

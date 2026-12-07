@@ -83,11 +83,11 @@ export function People({
   );
 }
 
-export function AddPerson({ departmentId, role, label, placeholder }: { departmentId: string; role: MemberRole; label: string; placeholder: string }) {
+/** Add a teacher (admins are added on People in the superuser portal). */
+export function AddPerson({ departmentId, label, placeholder }: { departmentId: string; label: string; placeholder: string }) {
   return (
     <form action={addMemberAction} className="flex flex-wrap items-end gap-2 border-t border-border pt-3">
       <input type="hidden" name="departmentId" value={departmentId} />
-      <input type="hidden" name="role" value={role} />
       <label className="flex min-w-0 flex-col gap-1">
         <span className="text-sm font-bold">{label}</span>
         <input name="who" required placeholder={placeholder} className={`${inputStyles} w-72 max-w-full`} />

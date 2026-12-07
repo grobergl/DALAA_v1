@@ -4,7 +4,7 @@ import { db } from "@/db/client";
 import { requireDepartmentAdmin } from "@/auth/guards";
 import { back } from "@/components/portal-back";
 import { setCourseBudget, setDepartmentBudget, type BudgetInput } from "@/departments/budget";
-import { addMember, removeMember, setCourseDepartment, type MemberRole } from "@/departments/departments";
+import { addMember, removeMember, setCourseDepartment } from "@/departments/departments";
 import { setDepartmentModels } from "@/departments/models";
 
 /**
@@ -15,37 +15,31 @@ import { setDepartmentModels } from "@/departments/models";
  */
 
 const text = (form: FormData, key: string) => String(form.get(key) ?? "").trim();
-const role = (form: FormData): MemberRole => (form.get("role") === "admin" ? "admin" : "teacher");
-const page = (id: string, sub: "budget" | "models" | "teachers" | "admins") => `/admin/d/${id}/${sub}`;
+const page = (id: string, sub: "budget" | "models" | "teachers") => `/admin/d/${id}/${sub}`;
 
 const ADD_REFUSED = {
   "no-such-person": "DALAA doesn't know anyone by that login ID or email. Teachers appear once they've opened DALAA from Canvas.",
   "in-another-department": "They already teach in another department. A DALAA admin can move them.",
 } as const;
 
+/** A teacher joins the department. Admins are added only on People in the superuser portal. */
 export async function addMemberAction(form: FormData): Promise<void> {
   const id = String(form.get("departmentId") ?? "");
   const actor = await requireDepartmentAdmin(id);
-  const who = role(form);
   await back(
-    page(id, who === "admin" ? "admins" : "teachers"),
+    page(id, "teachers"),
     async () => {
-      const result = await addMember(db(), actor, id, text(form, "who"), who);
+      const result = await addMember(db(), actor, id, text(form, "who"), "teacher");
       if (!result.ok) throw new Error(ADD_REFUSED[result.reason]);
     },
-    who === "admin" ? "Admin added. Create their sign-in in Supabase if they don't have one." : "Teacher added; their courses are in this department now.",
+    "Teacher added; their courses are in this department now.",
   );
 }
 
 export async function removeMemberAction(form: FormData): Promise<void> {
   const id = String(form.get("departmentId") ?? "");
   const actor = await requireDepartmentAdmin(id);
-  const who = role(form);
-  await back(
-    page(id, who === "admin" ? "admins" : "teachers"),
-    () => removeMember(db(), actor, id, text(form, "userId"), who),
-    who === "admin" ? "Admin removed." : "Teacher removed; their courses left this department.",
-  );
+  await back(page(id, "teachers"), () => removeMember(db(), actor, id, text(form, "userId"), "teacher"), "Teacher removed; their courses left this department.");
 }
 
 export async function removeCourseAction(form: FormData): Promise<void> {
