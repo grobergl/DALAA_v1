@@ -285,20 +285,35 @@ export async function departmentChanges(db: Db, actor: Actor, departmentId: stri
 }
 
 /**
- * What a course's teachers are told (D-056): the tighter of its own limit
- * and its department's budget once either is at warn or over, and whom to
- * ask; `budgeted` says whether either has a budget at all. Never stops anything.
+ * What a course's teachers are told (D-056, D-057): the tighter of its own
+ * limit and its department's budget once either is at warn or over, whom to
+ * ask, and whether the hard stop has cut AI off; `budgeted` says whether
+ * either has a budget at all; `departmentPause` is the DALAA team's reason
+ * when they paused the course's department.
  */
-export type BudgetNotice = { scope: "course" | "department"; state: "warn" | "over"; pct: number; askName: string | null };
+export type BudgetNotice = {
+  scope: "course" | "department";
+  state: "warn" | "over";
+  pct: number;
+  period: BudgetPeriod;
+  /** Over, with the department's hard stop on: AI is off for the course. */
+  stopped: boolean;
+  /** The DALAA department's budget (D-057): the DALAA team runs it. */
+  dalaTeam: boolean;
+  askName: string | null;
+};
 
-export async function courseBudgetNotice(db: Db, courseId: string): Promise<{ budgeted: boolean; notice: BudgetNotice | null }> {
-  const none = { budgeted: false, notice: null };
+export async function courseBudgetNotice(
+  db: Db,
+  courseId: string,
+): Promise<{ budgeted: boolean; notice: BudgetNotice | null; departmentPause: string | null }> {
+  const none = { budgeted: false, notice: null, departmentPause: null };
   if (!UUID.test(courseId)) return none;
-  const [row] = await db.query<{ department_id: string | null; admin: string | null }>(
-    `select c.department_id,
+  const [row] = await db.query<{ department_id: string | null; kind: string | null; pause_reason: string | null; admin: string | null }>(
+    `select c.department_id, d.kind, d.pause_reason,
             (select min(u.display_name) from department_members m join users u on u.id = m.user_id
               where m.department_id = c.department_id and m.role = 'admin') as admin
-       from courses c where c.id = $1`,
+       from courses c left join departments d on d.id = c.department_id where c.id = $1`,
     [courseId],
   );
   if (!row) return none;
@@ -311,10 +326,21 @@ export async function courseBudgetNotice(db: Db, courseId: string): Promise<{ bu
     dept && { scope: "department" as const, b: dept },
   ].filter((c): c is { scope: "course" | "department"; b: Budget } => Boolean(c) && (c!.b.state === "warn" || c!.b.state === "over"));
   const budgeted = own?.limit != null || dept?.limit != null;
-  if (candidates.length === 0) return { budgeted, notice: null };
+  const departmentPause = row.pause_reason;
+  if (candidates.length === 0) return { budgeted, notice: null, departmentPause };
   const worst = candidates.sort((x, y) => (y.b.pct ?? 0) - (x.b.pct ?? 0))[0];
+  const dalaTeam = row.kind === "dala";
   return {
     budgeted,
-    notice: { scope: worst.scope, state: worst.b.state as "warn" | "over", pct: worst.b.pct ?? 0, askName: row.department_id ? row.admin : null },
+    departmentPause,
+    notice: {
+      scope: worst.scope,
+      state: worst.b.state as "warn" | "over",
+      pct: worst.b.pct ?? 0,
+      period: worst.b.period,
+      stopped: worst.b.state === "over" && worst.b.hardStop,
+      dalaTeam,
+      askName: row.department_id && !dalaTeam ? row.admin : null,
+    },
   };
 }

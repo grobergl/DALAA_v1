@@ -146,9 +146,10 @@ export async function courseNotices(db: Db, actor: Actor, courseId: string, mone
   const weekKey = week.start.toISOString().slice(0, 10);
   // A course with a budget (its own or its department's, D-056) is told about that, every teacher of it.
   const budget = await courseBudgetNotice(db, courseId);
+  const pause: AiNotice[] = budget.departmentPause ? [departmentPauseMessage(budget.departmentPause)] : [];
   const budgetNotices: AiNotice[] = budget.notice ? [budgetMessage(budget.notice)] : [];
   const payerId = await payerFor(db, courseId);
-  if (payerId !== actor.userId) return { week: weekKey, notices: budgetNotices };
+  if (payerId !== actor.userId) return { week: weekKey, notices: [...pause, ...budgetNotices] };
   const [account, credit, weekUsd] = await Promise.all([aiAccount(db, payerId), balance(db, payerId), spendBetween(db, payerId, week.start, week.end)]);
   const ctx = { account, credit, weekUsd };
   // With a budget, the teacher's own credit and weekly cap stop being what they're told; a pause and a broken key still are.
@@ -156,6 +157,7 @@ export async function courseNotices(db: Db, actor: Actor, courseId: string, mone
   return {
     week: weekKey,
     notices: [
+      ...pause,
       ...own.map((w) => ({
         id: w,
         // A weekly limit is changed in DALAA preferences; so are the key and credit.
@@ -167,16 +169,31 @@ export async function courseNotices(db: Db, actor: Actor, courseId: string, mone
   };
 }
 
-/** A budget notice in words (D-056): whose budget, how far along, and whom to ask. AI keeps working. */
+/** A budget notice in words (D-056, D-057): whose budget, how far along, whether AI has stopped, and whom to ask. */
 export function budgetMessage(n: BudgetNotice): AiNotice {
-  const whose = n.scope === "course" ? "This course" : "Your department";
+  const whose = n.scope === "course" ? "This course's AI budget" : n.dalaTeam ? "The DALAA team's AI budget for this course" : "Your department's AI budget";
   const pct = Math.round(n.pct * 100);
+  const period = n.period === "week" ? "this week" : n.period === "month" ? "this month" : "the term";
   const ask = n.askName ? `Ask ${n.askName}, your department's DALAA admin,` : "Ask the DALAA team";
-  const text =
-    n.state === "over"
-      ? `${whose} has spent its AI budget for the term (${pct}%). AI keeps working. ${ask} if it needs more.`
-      : `${whose} has used ${pct}% of its AI budget for the term. AI keeps working. ${ask} if it will need more.`;
-  return { id: `budget-${n.scope}-${n.state}`, text, tone: n.state === "over" ? "danger" : "warn", dismissible: true, href: null };
+  const text = n.stopped
+    ? `${whose} is spent for ${period} (${pct}%), so AI has stopped: students can't chat and AI drafting is off until the budget is raised${n.period === "term" ? "" : ` or the ${n.period} ends`}. ${ask} to raise it.`
+    : n.state === "over"
+      ? `${whose} is spent for ${period} (${pct}%). AI keeps working. ${ask} if it needs more.`
+      : `${whose} is ${pct}% used for ${period}. AI keeps working. ${ask} if it will need more.`;
+  // A stop can't be hidden: the teacher needs to know why students can't chat.
+  const id = `budget-${n.scope}-${n.stopped ? "stopped" : n.state}`;
+  return { id, text, tone: n.state === "over" ? "danger" : "warn", dismissible: !n.stopped, href: null };
+}
+
+/** The DALAA team paused the course's department (D-057). */
+export function departmentPauseMessage(reason: string): AiNotice {
+  return {
+    id: "department-paused",
+    text: `The DALAA team has paused AI for this course's department: ${reason}. Students can't chat and AI drafting is off until it's back on.`,
+    tone: "danger",
+    dismissible: false,
+    href: null,
+  };
 }
 
 /** Messages a student may send in a course in 24 hours, unless the teacher sets another number (D-049). */

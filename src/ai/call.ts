@@ -19,7 +19,7 @@ import {
 } from "ai";
 import type { z } from "zod";
 import type { Db } from "@/db/types";
-import { AiPausedError, aiPaused } from "./billing";
+import { AiPausedError, aiBlocked } from "./billing";
 import { statusOf } from "./openrouter";
 
 /** Who a call was for, so the ledger can be read per course and per student. */
@@ -168,9 +168,10 @@ function ledger(db: Db, ctx: AiCallContext) {
   };
 }
 
-/** Staff's pause (D-049) is the one thing that stops a call; it throws before any model is asked. */
+/** A pause or a spent budget under a hard stop (`aiBlocked`) stops a call; it throws before any model is asked. */
 async function refuseIfPaused(db: Db, ctx: AiCallContext): Promise<void> {
-  if (ctx.courseId && (await aiPaused(db, ctx.courseId))) throw new AiPausedError();
+  const reason = ctx.courseId ? await aiBlocked(db, ctx.courseId) : null;
+  if (reason) throw new AiPausedError(reason);
 }
 
 /** A whole text reply at once. */

@@ -9,6 +9,12 @@ export type ReleaseNote = { date: string; changes: string[] };
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    date: "2026-12-07",
+    changes: [
+      "A department can now choose to stop AI when its budget is spent. If that happens to your course, a notice on every page says so and whom to ask; students see that the chat can't reply right now, and the message doesn't count against them. If the DALAA team pauses your department, you'll see that too, with the reason. Budgets that only warn still only warn.",
+    ],
+  },
+  {
     date: "2026-12-04",
     changes: [
       "If your department (or the DALAA team) sets an AI budget for your course, you'll see a notice when it's near or over, saying whom to ask. AI keeps working either way, and you don't have anything to set up.",

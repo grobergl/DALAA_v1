@@ -1,7 +1,8 @@
 /**
  * Who pays for AI, and how much they've spent (D-049). A teacher pays for all
  * their courses, with DALAA credits or their own OpenRouter key. Running out
- * or passing the weekly cap only warns; only staff's pause stops calls.
+ * or passing the weekly cap only warns; a pause, or a department's hard stop
+ * on a spent budget, stops calls (`aiBlocked`).
  *
  * The balance is never stored: it is the credit staff granted minus the cost
  * of the calls DALAA paid for. A call whose cost is unknown is counted, never
@@ -9,6 +10,7 @@
  */
 
 import type { Db } from "@/db/types";
+import { courseBudgets, departmentBudgets } from "@/departments/budget";
 
 /** The cap week starts Monday 00:00 here, the pilot school's time zone. */
 export const CAP_TIME_ZONE = "America/Denver";
@@ -201,21 +203,37 @@ export function purposeLabel(purpose: string): string {
   return "Other";
 }
 
-/** Thrown instead of calling a model while staff have paused the course's payer. */
+/**
+ * Why AI is stopped for a course (D-057): the DALAA team paused the teacher
+ * who pays, or the course's department; or the department's hard stop is on
+ * and its budget, or the course's own limit, is spent in the current window.
+ */
+export type AiBlock = "teacher-paused" | "department-paused" | "budget-spent";
+
+/** Thrown instead of calling a model while AI is stopped for the course; `reason` says why. */
 export class AiPausedError extends Error {
-  constructor() {
+  constructor(readonly reason: AiBlock) {
     super("AI is paused for this course");
   }
 }
 
-/** Whether staff have paused the teacher who pays for this course. */
-export async function aiPaused(db: Db, courseId: string): Promise<boolean> {
-  const [row] = await db.query<{ paused: boolean }>(
-    `select exists (select 1 from courses c join ai_accounts a on a.user_id = coalesce(c.ai_payer_id, c.created_by)
-                     where c.id = $1 and a.paused_at is not null) as paused`,
+/** Whether AI is stopped for this course, and why; null when it may run. Budgets are only summed when the hard stop is on. */
+export async function aiBlocked(db: Db, courseId: string, now = new Date()): Promise<AiBlock | null> {
+  const [row] = await db.query<{ teacher_paused: boolean; department_id: string | null; department_paused: boolean; hard_stop: boolean }>(
+    `select exists (select 1 from ai_accounts a where a.user_id = coalesce(c.ai_payer_id, c.created_by) and a.paused_at is not null) as teacher_paused,
+            c.department_id, coalesce(d.paused_at is not null, false) as department_paused,
+            coalesce(d.budget_hard_stop, false) as hard_stop
+       from courses c left join departments d on d.id = c.department_id
+      where c.id = $1`,
     [courseId],
   );
-  return row.paused;
+  if (!row) return null;
+  if (row.teacher_paused) return "teacher-paused";
+  if (row.department_paused) return "department-paused";
+  if (!row.hard_stop || !row.department_id) return null;
+  const [department, own] = await Promise.all([departmentBudgets(db, [row.department_id], now), courseBudgets(db, [courseId], now)]);
+  const spent = [department.get(row.department_id), own.get(courseId)].some((b) => b?.state === "over");
+  return spent ? "budget-spent" : null;
 }
 
 export type CreditGrant = { amountUsd: number; reason: string; at: Date };
