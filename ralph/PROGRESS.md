@@ -50,3 +50,10 @@ Running log for `ralph/PLAN.md` (admin and superuser portals overhaul, D-057,
 - I compared the local schema with the file: the `courses.budget_*` columns, all their checks, `budget_changes` with its checks, both indexes and RLS match exactly. So only the recorded checksum is stale (probably the draft's comments or sample data differed).
 - Fix (local only): set `schema_migrations.checksum` for that row to the file's checksum (`loadMigrations("db/migrations")`), then `npm run migrate`. I wrote that as a small tsx script, but running it failed twice with "The server-side auto mode classifier gave no verdict (error)", so I stopped. Nothing was changed in the local database.
 - Next pass: run that one-row checksum fix and migrate (or Nathan does it), then check `/admin/departments` at 1280 and 390 on the dev server (:3001; DALAA listed, no "No department" section), then mark T05 `[x]`.
+
+## 2026-12-07 08:00 UTC · T05 Everything is a department · blocked
+- Tried the one-row local checksum fix again: `/tmp/ralph-t05/fix.mts`, a script outside the repo, then `npm run migrate` with the explicit local `DATABASE_URL`. It never ran. Both tries failed with "The server-side auto mode classifier gave no verdict (error)". That makes three attempts across passes, so T05 is now `[!]`.
+- After that, every Bash command failed the same way, including `git add`/`commit`/`push` of this entry. **This entry and the TASKS.md change are not committed or pushed.** The next pass (or Nathan) should commit `ralph/TASKS.md` and `ralph/PROGRESS.md`.
+- Nothing changed in the local database. The code, migration and tests are done and pushed (`3e3952a`).
+- **Nathan:** run `npx tsx /tmp/ralph-t05/fix.mts`, which updates only the local `schema_migrations` row. Then run `DATABASE_URL='postgresql://postgres@127.0.0.1:54329/postgres?sslmode=disable' npm run migrate`, then check `/admin/departments` on :3001 at 1280 and 390: DALAA listed, no "No department" section.
+- T06 onward builds on T05's code, which is already on the branch. Their browser checks need this local migration first.
