@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { adminNav } from "@/app/(admin)/admin/nav";
+import { adminNav, departmentNav } from "@/app/(admin)/admin/nav";
 import { superuserNav } from "@/app/(superuser)/superuser/nav";
 import { currentPortalLink, PORTAL_ICONS, type PortalGroup } from "./portal-nav";
 
@@ -37,6 +37,15 @@ describe("currentPortalLink", () => {
   it("marks only the most specific of nested links", () => {
     expect(currentPortalLink(groups, "/x/y/z")).toBe("/x/y");
     expect(currentPortalLink(groups, "/x/z")).toBe("/x");
+  });
+});
+
+describe("departmentNav", () => {
+  it("lists a department's six pages, marking Overview only on its own page", () => {
+    const groups = [departmentNav("d1"), ...adminNav({ superAdmin: true, departmentCount: 0 })];
+    expect(hrefs([groups[0]])).toEqual(["/admin/d/d1", "/admin/d/d1/budget", "/admin/d/d1/models", "/admin/d/d1/teachers", "/admin/d/d1/admins", "/admin/d/d1/changes"]);
+    expect(currentPortalLink(groups, "/admin/d/d1")).toBe("/admin/d/d1");
+    expect(currentPortalLink(groups, "/admin/d/d1/budget")).toBe("/admin/d/d1/budget");
   });
 });
 

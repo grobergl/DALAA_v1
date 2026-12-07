@@ -3,6 +3,7 @@ import Link from "next/link";
 import { can } from "@/auth/access";
 import { requireAdminPortal } from "@/auth/guards";
 import { PortalShell, PortalSwitch } from "@/components/portal-shell";
+import { AdminSidebar } from "./admin-sidebar";
 import { adminNav } from "./nav";
 
 export const metadata: Metadata = { title: { template: "%s · DALAA admin", default: "DALAA admin" } };
@@ -17,13 +18,16 @@ export const metadata: Metadata = { title: { template: "%s · DALAA admin", defa
 export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
   const actor = await requireAdminPortal();
   const access = can(actor);
+  const title = access.superAdmin ? "Admin · DALAA team" : "Admin · Department";
+  const groups = adminNav({ superAdmin: access.superAdmin, departmentCount: actor.departmentAdminOf?.length ?? 0 });
 
   return (
     <PortalShell
       actor={actor}
-      title={access.superAdmin ? "Admin · DALAA team" : "Admin · Department"}
+      title={title}
       home="/admin"
-      groups={adminNav({ superAdmin: access.superAdmin, departmentCount: actor.departmentAdminOf?.length ?? 0 })}
+      groups={groups}
+      sidebar={<AdminSidebar groups={groups} label={title} />}
       topLinks={
         <>
           {access.superAdmin && <PortalSwitch to="superuser" />}

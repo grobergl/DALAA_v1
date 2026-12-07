@@ -36,7 +36,7 @@ function Dates({ budget }: { budget: Budget }) {
   );
 }
 
-/** A department's term budget (D-056): its admins set it. */
+/** A department's budget (D-056): its admins set it. */
 export function DepartmentBudgetForm({ departmentId, budget }: { departmentId: string; budget: Budget }) {
   return (
     <form action={setDepartmentBudgetAction} className="flex flex-wrap items-end gap-3">
@@ -48,18 +48,13 @@ export function DepartmentBudgetForm({ departmentId, budget }: { departmentId: s
   );
 }
 
-/**
- * A course's own budget. In a department, just the amount (the department's
- * dates apply); with no department, the dates and warning level too, set by
- * super admins. `back` is where to land after saving.
- */
-export function CourseBudgetForm({ courseId, budget, ownDates, back }: { courseId: string; budget: Budget; ownDates: boolean; back: string }) {
+/** A course's own limit inside its department's budget, in the department's dates. */
+export function CourseBudgetForm({ departmentId, courseId, budget }: { departmentId: string; courseId: string; budget: Budget }) {
   return (
     <form action={setCourseBudgetAction} className="flex flex-wrap items-end gap-3">
+      <input type="hidden" name="departmentId" value={departmentId} />
       <input type="hidden" name="courseId" value={courseId} />
-      <input type="hidden" name="back" value={back} />
-      <Dollars value={budget.limit} label={ownDates ? "Budget" : "Course limit"} />
-      {ownDates && <Dates budget={budget} />}
+      <Dollars value={budget.limit} label="Course limit" />
       <Button variant="secondary">Save</Button>
     </form>
   );

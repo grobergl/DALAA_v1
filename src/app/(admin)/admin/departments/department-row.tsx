@@ -112,7 +112,7 @@ export function DepartmentRow({
           </span>
         </span>
         <BudgetBar budget={d.budget} label={`${d.name} budget`} compact />
-        <Link href={`/admin/departments/${d.id}`} className="text-sm font-medium whitespace-nowrap text-accent-text hover:underline">
+        <Link href={`/admin/d/${d.id}`} className="text-sm font-medium whitespace-nowrap text-accent-text hover:underline">
           Manage
         </Link>
       </summary>

@@ -9,7 +9,7 @@ import type { Actor } from "@/db/scope";
 import type { Db } from "@/db/types";
 import { createCourse } from "@/test/course";
 import { testDb } from "@/test/db";
-import { budgetState, courseBudgetNotice, courseBudgets, departmentBudgets, setCourseBudget, setDepartmentBudget } from "./budget";
+import { budgetState, courseBudgetNotice, courseBudgets, departmentBudgets, departmentChanges, setCourseBudget, setDepartmentBudget } from "./budget";
 import { addMember, createDepartment, NotAllowedError, setCourseDepartment } from "./departments";
 import { setDepartmentModels } from "./models";
 
@@ -96,6 +96,22 @@ describe("budgets and models (D-056)", () => {
       ["department_budget", 200],
       ["department_budget", 50],
     ]);
+  });
+
+  it("shows a department's changes, newest first with who made them, to its admins and super admins only", async () => {
+    await setDepartmentBudget(db, chair, dept, { usd: 200, starts: null, ends: null, warnPct: null });
+    // Two changes in one test can share a timestamp; make the first one older.
+    await db.query("update budget_changes set at = at - interval '1 minute'");
+    await setCourseBudget(db, root, course, { usd: 40, starts: null, ends: null, warnPct: null });
+    await setDepartmentBudget(db, root, other, { usd: 50, starts: null, ends: null, warnPct: null });
+    const log = await departmentChanges(db, chair, dept);
+    expect(log.map((c) => [c.what, c.who, c.course, c.after.usd])).toEqual([
+      ["course_budget", "root", "ECON 110", 40],
+      ["department_budget", "chair", null, 200],
+    ]);
+    expect(await departmentChanges(db, root, dept)).toHaveLength(2);
+    expect(await departmentChanges(db, chair, other)).toEqual([]);
+    expect(await departmentChanges(db, prof, dept)).toEqual([]);
   });
 
   it("gives a course its own limit in its department's dates, set by the department's admins", async () => {

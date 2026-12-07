@@ -26,3 +26,19 @@ export function adminNav({ superAdmin, departmentCount }: { superAdmin: boolean;
     },
   ];
 }
+
+/** One department's pages (D-057), shown in the sidebar while you're in it. */
+export function departmentNav(departmentId: string): PortalGroup {
+  const base = `/admin/d/${departmentId}`;
+  return {
+    label: "Department",
+    links: [
+      { href: base, label: "Overview", icon: "overview", exact: true },
+      { href: `${base}/budget`, label: "Budget", icon: "budget" },
+      { href: `${base}/models`, label: "Models", icon: "models" },
+      { href: `${base}/teachers`, label: "Teachers & courses", icon: "teachers" },
+      { href: `${base}/admins`, label: "Admins", icon: "admins" },
+      { href: `${base}/changes`, label: "Changes", icon: "changes" },
+    ],
+  };
+}

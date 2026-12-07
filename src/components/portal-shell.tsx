@@ -23,6 +23,7 @@ export function PortalShell({
   groups,
   switcher,
   topLinks,
+  sidebar,
   children,
 }: {
   actor: Actor;
@@ -35,6 +36,8 @@ export function PortalShell({
   switcher?: ReactNode;
   /** small links top right, before the person's name */
   topLinks?: ReactNode;
+  /** in place of the sidebar drawn from `groups`, when a portal adds links from the address */
+  sidebar?: ReactNode;
   children: ReactNode;
 }) {
   return (
@@ -65,7 +68,7 @@ export function PortalShell({
         </div>
       </header>
       <div className="flex flex-1 flex-col md:flex-row">
-        <PortalSidebar groups={groups} label={title} />
+        {sidebar ?? <PortalSidebar groups={groups} label={title} />}
         <main id="main" className="min-w-0 flex-1 px-4 pt-6 pb-24 sm:px-8">
           <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">{children}</div>
         </main>

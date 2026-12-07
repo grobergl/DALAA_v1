@@ -179,6 +179,36 @@ export async function logChange(
   );
 }
 
+export type BudgetChange = {
+  at: Date;
+  who: string | null;
+  what: "department_budget" | "course_budget" | "department_models";
+  course: string | null;
+  before: Record<string, unknown>;
+  after: Record<string, unknown>;
+};
+
+/**
+ * A department's change log, newest first: its budget, its models and its
+ * courses' limits, and who changed them. Its admins and super admins only;
+ * anyone else gets nothing.
+ */
+export async function departmentChanges(db: Db, actor: Actor, departmentId: string, limit = 200): Promise<BudgetChange[]> {
+  if (!UUID.test(departmentId) || !can(actor).manageDepartment(departmentId)) return [];
+  const rows = await db.query<{ at: Date; who: string | null; what: BudgetChange["what"]; course: string | null; before: object; after: object }>(
+    `select b.at, u.display_name as who, b.what, c.title as course, b.before, b.after
+       from budget_changes b
+       join departments d on d.id = b.department_id and d.institution_id = $2
+       left join users u on u.id = b.actor_id
+       left join courses c on c.id = b.course_id
+      where b.department_id = $1
+      order by b.at desc, b.id
+      limit $3`,
+    [departmentId, actor.institutionId, limit],
+  );
+  return rows.map((r) => ({ ...r, before: r.before as Record<string, unknown>, after: r.after as Record<string, unknown> }));
+}
+
 /**
  * What a course's teachers are told (D-056): the tighter of its own limit
  * and its department's budget once either is at warn or over, and whom to
