@@ -59,4 +59,13 @@ describe("mainContent", () => {
     expect(mainContent(page)).toBe("<h1>Case method</h1><p>Students discuss.</p>");
     expect(mainContent("<body><article><p>Only this.</p></article><aside>Ads</aside></body>")).toBe("<p>Only this.</p>");
   });
+  it("keeps section headers inside the reading and drops a body-level site header", () => {
+    expect(
+      mainContent(
+        `<body><header>Site</header><main><header><h2>Suggestions for Teaching</h2></header><p>Lesson text.</p></main></body>`,
+      ),
+    ).toBe(`<header><h2>Suggestions for Teaching</h2></header><p>Lesson text.</p>`);
+
+    expect(mainContent("<body><header>Site</header><p>Article text.</p></body>")).toBe("<p>Article text.</p>");
+  });
 });

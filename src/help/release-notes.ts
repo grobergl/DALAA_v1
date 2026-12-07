@@ -9,6 +9,12 @@ export type ReleaseNote = { date: string; changes: string[] };
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    date: "2026-12-07",
+    changes: [
+      "Web pages added as course materials now keep their section headings, making the reading easier to follow.",
+    ],
+  },
+  {
     date: "2026-12-04",
     changes: [
       "If your department (or the DALAA team) sets an AI budget for your course, you'll see a notice when it's near or over, saying whom to ask. AI keeps working either way, and you don't have anything to set up.",

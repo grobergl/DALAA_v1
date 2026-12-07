@@ -88,13 +88,18 @@ async function readCapped(res: Response): Promise<string | null> {
 
 /**
  * The part of a page worth reading: its <article> or <main> if it has one,
- * else <body>, without navigation, headers, footers, sidebars, forms or scripts.
+ * else <body>, without navigation, footers, sidebars, forms or scripts.
+ * Keep headers inside an article or main because some pages use them for
+ * section headings. When falling back to the body, remove headers too.
  * Exported for tests.
  */
 export function mainContent(html: string): string {
   const pick = (tag: string) => new RegExp(`<${tag}\\b[^>]*>([\\s\\S]*)</${tag}>`, "i").exec(html)?.[1];
-  const main = pick("article") ?? pick("main") ?? pick("body") ?? html;
-  return ["script", "style", "noscript", "nav", "header", "footer", "aside", "form", "svg", "template"].reduce(
+  const selected = pick("article") ?? pick("main");
+  const main = selected ?? pick("body") ?? html;
+  const tags = ["script", "style", "noscript", "nav", "footer", "aside", "form", "svg", "template"];
+  if (selected === undefined) tags.push("header");
+  return tags.reduce(
     (h, tag) => h.replace(new RegExp(`<${tag}\\b[\\s\\S]*?</${tag}>`, "gi"), ""),
     main,
   );
