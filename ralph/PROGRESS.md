@@ -30,3 +30,10 @@ Running log for `ralph/PLAN.md` (admin and superuser portals overhaul, D-057,
 - CSV route moved to `/superuser/logs/usage.csv` and now calls `requireSuperUser()` first (guard scan covers it); `/admin/usage.csv` redirects in `next.config.ts` with its query. Superuser sidebar: Overview · Logs · Feedback · Models · People · Settings.
 - Browser (dev :3001): natetest at 1280 and 390 on Overview and Logs, failed-only filter, `/admin` → Departments, the old CSV address downloads from the new one. `sample.ana.torres@example.edu` gets 404 on `/superuser`, `/superuser/logs`, the CSV and the old CSV address. Full suite 122 files, 869 tests green. No release note (nothing a teacher sees).
 - Note: latency isn't in Logs yet; T12 adds the column.
+
+## 2026-12-07 07:40 UTC · T04 CHECKPOINT A · done
+- Lint, typecheck, tests green on Node 22 (122 files, 869 tests); branch clean and pushed.
+- No migrations in section A (nothing under `db/migrations` differs from `main`), so nothing applied to production.
+- PR #235 "Admin and superuser portals, part 1: the shell, guards, and the superuser portal" had already been opened and merged at this branch's HEAD (`e3f2523`, merged 07:28 UTC) before this pass; I found it rather than opening it, so the body wasn't written in this pass.
+- Pulled `main` into the branch (merge commit `590cca5`); its production deployment is READY.
+- Smoke test: `/api/health` → `{"ok":true,"db":"up"}`, `/api/lti/jwks` returns 1 key, `/` 200, and `/superuser` 404 signed out.
