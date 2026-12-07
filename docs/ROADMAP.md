@@ -1,6 +1,7 @@
 # Roadmap
 
-*Updated 2026-11-30 (D-047: DALAA is an LTI 1.3 tool inside Canvas only).
+*Updated 2026-12-07 (D-057: the admin and superuser portals); D-047: DALAA
+is an LTI 1.3 tool inside Canvas only.
 Mirrors the GitHub project board. Nothing under "Later" is committed: it gets
 built when the pilot shows a need.*
 
@@ -27,6 +28,10 @@ built when the pilot shows a need.*
 - **Materials:** paste, upload (PDFs shown as pages), web pages, Canvas pages
   and files (OAuth), teacher-only notes (D-043).
 - **Feedback** from any page, with a screenshot, and an inbox (D-042).
+- **Two portals outside Canvas** (D-057): the admin portal (`/admin`), where
+  department admins set budgets and models and see usage, and the superuser
+  portal (`/superuser`), where the DALAA team handles feedback, people,
+  departments, the model list and logs. Every course is in a department.
 
 ## Now — the pilot on gitgrade
 
@@ -58,7 +63,7 @@ Parent: #35. Each theme is one issue with a checklist.
 | Material grounding | Linked sources, citations/page refs, versioned source snapshots, AI source allowlist | #54 |
 | Student experience | WCAG 2.2 AA audit, mobile polish, hints/retries/timers controls, accommodation overrides | #55 |
 | Readiness & pretests | Diagnostic pretests, prerequisites, branching/exemption, pre vs. post | #56 |
-| AI & prompt mgmt | Done 2026-12-02 (D-049): teachers' own OpenRouter keys, DALAA credits granted in `/admin`, weekly limits and alerts, daily messages per student, costs on Setup → AI and costs. Still to come: a school's own key (BYU) above its teachers, card payments, prompt tests, model comparison, rollback | #57 |
+| AI & prompt mgmt | Done 2026-12-07 (D-053, D-056, D-057): departments pay for AI with budgets set in the admin portal (warn, or an optional hard stop), the DALAA team's model list and departments' picks, daily messages per student, usage read-only on Setup → AI and usage; a teacher's own OpenRouter key where allowed. Still to come: a school's own key (BYU) above its teachers, card payments, prompt tests, model comparison, rollback | #57 |
 | Review & disputes | Review-queue states, annotations, retry/evidence requests, disputes, confidence indicators | #58 |
 | Monitoring & alerts | Neutral focus/screen-switch events, thresholds, live dashboard | #59 |
 | Analytics & research | By objective/question, misconceptions, cross-section, AI vs. instructor, de-identified export | #60 |

@@ -50,14 +50,15 @@ Still-open questions are in *Open*, after the list.
 | D-046 | One Gradebook: every grade, its Canvas state, and disputes, on one page | current |
 | D-047 | DALAA is an LTI 1.3 tool inside Canvas, and nothing else | current |
 | D-048 | Study Chat modes say what the student does; Defend becomes its own tool | current |
-| D-049 | Who pays for AI: DALAA credits or the teacher's own OpenRouter key; warn, don't stop | current |
+| D-049 | Who pays for AI: DALAA credits or the teacher's own OpenRouter key; warn, don't stop | superseded (D-053, D-056, D-057) |
 | D-050 | Setup has sub-tabs; DALAA preferences inside every course; activity defaults per course | current |
 | D-051 | A public landing page again, with the DALAA team's sign-in into /admin | current |
 | D-052 | No Class list to sync: the class list syncs quietly on a teacher's launch | current |
-| D-053 | Departments fund AI; DALAA holds the keys; super admins, department admins, teachers | current |
+| D-053 | Departments fund AI; DALAA holds the keys; super admins, department admins, teachers | updated (D-056, D-057) |
 | D-054 | DALAA's AI stays on the Vercel AI Gateway, with a ranked model list set in /admin | current |
 | D-055 | A Study Chat says what students do in it; its scenario speaks of "the AI" | current |
-| D-056 | Departments set their own AI budgets and models; super admins budget courses with no department | current |
+| D-056 | Departments set their own AI budgets and models; super admins budget courses with no department | updated (D-057) |
+| D-057 | Four experiences: teachers and students in Canvas, an admin portal and a superuser portal outside it; everything is a department | current |
 
 ---
 
@@ -843,6 +844,7 @@ Canvas), and the Okta part of D-016. Updates D-015 and D-020.
 
 ### D-049 · Who pays for AI: DALAA credits or the teacher's own OpenRouter key; warn, don't stop
 *2026-12-01, Nathan. Builds the "future build" line of D-047.*
+- *2026-12-07, superseded by D-057 where D-053 and D-056 hadn't already:* teachers no longer pay or choose how. The first-launch payment step, DALAA credits (grants and balance), the weekly dollar cap and "Pay for this course yourself" are gone; a department's budget pays. Still current: the daily message limit per student (now on Activity defaults), the site-wide daily alert (superuser portal › Settings), a pause by hand, and a teacher's own OpenRouter key where the DALAA team allows it. The staff dashboard is now two portals, `/admin` and `/superuser`.
 - **The teacher pays, for all their courses.** A course bills the teacher who
   created it (`courses.created_by`) unless another of its teachers takes it
   over (`courses.ai_payer_id`). Every `ai_calls` row records who paid
@@ -926,6 +928,7 @@ keep the sync, invisibly.*
 *2026-12-03, Nathan, after the team meeting on cost management ("i think
 its best if we handle keys and they handle budget").* Supersedes D-049's
 "the teacher pays" as it's built (D-049 stays until then).
+- *2026-12-07, updated by D-057:* budgets no longer warn only; a department's admins may turn on a hard stop, and AI also stops while a department is paused. "Super admins" are now **super users**, working in the superuser portal (`/superuser`). A course that matches no department goes to the DALAA department instead of staying in none. The "Departments & teachers" tab is replaced by the superuser portal's Departments and People and the admin portal's per-department pages.
 - **DALAA holds the AI keys; a department funds its courses' AI.** A
   department's budget is a spending limit its admins set for a term. It
   **warns only**; nothing stops when it's passed. A department (or teacher)
@@ -1012,7 +1015,19 @@ its best if we handle keys and they handle budget").* Supersedes D-049's
 
 ### D-056 · Departments set their own AI budgets and models; super admins budget courses with no department
 *2026-12-04, Nathan: "the super admins don't really care how much departments spend. It's up to them"; "department admins should still be able to control model selection"; "courses without a department still get a budget set by super admins"; "if a teacher is not an admin they should not get a view into the admin portal".* Supersedes D-053's budget line and, for any course with a budget, D-049's per-teacher credit and weekly cap.
+- *2026-12-07, updated by D-057:* there are no courses without a department: they belong to the DALAA department, whose budget the DALAA team sets like any other, and their old course budgets became course limits inside it. A budget's period is a week, a month or a term (was a term only), and its admins may turn on a hard stop (was warn only). The admin portal's tabs (Overview · Departments · Models · Team · Settings) became per-department pages (Overview · Budget · Models · Teachers & courses · Admins · Changes); the model list, Team and Settings moved to the superuser portal. Model picks that carry a caution or are cheaper than DALAA's default need a confirm tick.
 - **A department's admins own its budget:** a term budget (dollars, start and end dates, a warning level, default 80%) and, if they like, a limit for any of its courses inside it, counted in the department's dates. They also pick the department's chat and grading models from those the DALAA team has turned on (`src/departments/models.ts`); a pick that's later turned off falls back to DALAA's default.
 - **Super admins** create departments, name their admins, move courses, run the model list and keys, and set the budget (with its own dates) of each course that has no department. They can change a department's budget too, but nothing asks them to.
 - **Warn only.** Spending is what DALAA paid for the courses within the dates; unknown costs are counted as calls and reported. Near or over, the course's teachers see a notice naming the department's admin (or the DALAA team) and AI keeps working; a pause by hand is still the only stop. Every change is logged in `budget_changes`.
 - **The admin portal is for super admins and department admins only;** a teacher who isn't a department admin gets a 404. Its tabs are Overview · Departments · Models · Team · Settings: a department opens to its admins and its courses with their teachers, each with a budget bar; courses with no department are listed below with their budgets. View as there is for department admins; a teacher's own page keeps it for support.
+
+### D-057 · Four experiences: teachers and students in Canvas, an admin portal and a superuser portal outside it; everything is a department
+*2026-12-04 to 12-06, Nathan, going back to first principles after D-049, D-053, D-054 and D-056 were added fast; security rule from Dr. Sampson. Built on `feat/portals-overhaul` (`ralph/PLAN.md`).* Supersedes parts of D-049, D-053 and D-056 (listed under each).
+- **Four experiences.** Teachers and students work inside Canvas (D-047). Outside it there are two portals: the **admin portal** (`/admin`), for department admins and self-governing teachers, handles AI cost, budgets, models and usage for the departments a person administers; the **superuser portal** (`/superuser`), for the DALAA team, handles feedback, super users and admins, which departments each admin manages, the master model list, departments, and system logs and performance. Super users can enter the admin portal, see every department (`/admin/all`) and act as the admin of any; a banner says so, and their changes are logged under their name. Both portals share one shell (`src/components/portal-shell.tsx`): a left sidebar of grouped links, a department switcher top left, a switch between the two portals for super users.
+- **Security: two separate areas, checked on the server every time.** Every page, route and server action calls a guard first (`src/auth/guards.ts`: `requireSuperUser`, `requireAdminPortal`, `requireDepartmentAdmin`), which answers 404 for anyone else; layouts check too but are never relied on, and hiding a link is never the protection. `src/auth/guards.test.ts` scans that every action and route does. Domain functions keep their own checks and queries stay scoped in SQL.
+- **Everything is a department** (`departments.kind`). Courses that match no other department belong to the **DALAA department** (`kind = 'dala'`, one per institution), run by the DALAA team; auto-join falls back to it. A **self-governing teacher** is a department of one (`kind = 'personal'`) with themselves as its admin ("Make self-governing" in the superuser portal, logged). Super users tick the departments each admin manages (`department_members`, role `admin`).
+- **Budgets warn by default; a hard stop is optional.** A department's admins choose the period (**week, month or term**; weeks start Monday, months on the 1st, in `CAP_TIME_ZONE`), the amount, the warning level and single-course limits, which follow the department's period. They may turn on a **hard stop**: once the budget is spent, AI stops for its courses, and the form says plainly that students mid-chat are cut off. AI stops only for a teacher pause, a department pause, or a spent budget with the hard stop on (`aiBlocked`, `src/ai/billing.ts`), each worded for the student and named in the teacher's notice.
+- **Models:** the master list (with an optional **caution** per model) lives in the superuser portal. A department's Models page shows each part of DALAA with the model it uses, its price and the department's 30-day cost, and the department's pick from the master list; a cautioned model, or one cheaper than DALAA's default, shows a warning and needs a confirm tick, checked on the server.
+- **Teachers in Canvas see usage and change nothing about money or models.** Setup › AI and usage is read only: the course's spend, its department's budget and period, who manages it, and **Open admin portal** (through a one-time code, in a new tab) when the teacher administers that department. The first-launch payment step, the weekly limit, DALAA credit and "Pay for this course yourself" are gone; the own-key choice stays only where the DALAA team allows it (`own_key_allowed`). The daily message limit per student is on Activity defaults. Old tables stay, for history.
+- **Feedback moved** from the teacher side to the superuser portal (`/superuser/feedback`). Logs show each AI call's time taken (`ai_calls.latency_ms`, NULL when unknown) and the Overview the median and 95th percentile per model. Every moved address redirects.
+- **Not yet:** an authenticator second step for super users (D-053) before real departments join.

@@ -81,6 +81,13 @@ login ID" form instead of a launch. It's off unless set, it needs
 students are. AI features need `AI_GATEWAY_API_KEY`, `CHAT_MODEL` and
 `GRADER_MODEL`.
 
+`npm run staff -- add <login-id> --admin` makes that person a super user
+(the DALAA team). Outside Canvas there are two portals (D-057): `/superuser`
+for super users (feedback, people, departments, the model list, logs) and
+`/admin` for department admins and super users (each department's budget,
+models and usage). Every page and action checks on the server
+(`src/auth/guards.ts`).
+
 **Checks** (CI runs the same): `npm run lint`, `npm run typecheck`, `npm test`
 (about 770 tests; they use in-process PGlite, no database needed), and
 `npm run migrate` twice on real Postgres when migrations change. `main`
