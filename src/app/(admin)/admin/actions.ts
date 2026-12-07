@@ -1,9 +1,9 @@
 "use server";
 
 import { requireActor } from "@/auth/current";
-import { grantCredit, setDailyAlertUsd, setOwnKeyAllowed, setPaused } from "@/admin/accounts";
+import { grantCredit, setOwnKeyAllowed, setPaused } from "@/admin/accounts";
 import { db } from "@/db/client";
-import { back } from "./back";
+import { back } from "@/components/portal-back";
 
 export async function grantCreditAction(form: FormData): Promise<void> {
   const actor = await requireActor();
@@ -21,11 +21,6 @@ export async function pauseAction(form: FormData): Promise<void> {
   await back(`/admin/teachers/${userId}`, () => setPaused(db(), actor, userId, reason), resume ? "AI is on again." : "AI is paused.");
 }
 
-export async function dailyAlertAction(form: FormData): Promise<void> {
-  const actor = await requireActor();
-  const raw = String(form.get("amount") ?? "").replace(/[$,\s]/g, "");
-  await back("/admin/settings", () => setDailyAlertUsd(db(), actor, raw === "" ? null : Number(raw)), "Saved.");
-}
 
 export async function ownKeyAction(form: FormData): Promise<void> {
   const actor = await requireActor();

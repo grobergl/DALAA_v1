@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
-import { requireActor } from "@/auth/current";
+import { requireSuperUser } from "@/auth/guards";
 import { LocalTime } from "@/components/local-time";
 import { PrioritySelect } from "@/components/priority-select";
 import { Button, PageHeader, inputStyles } from "@/components/ui";
@@ -33,10 +33,9 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-/** One report: what they wrote, the picture, the page, the console and errors, the commit. Admins only. */
-export default async function FeedbackReportPage({ params, searchParams }: PageProps<"/settings/feedback/[id]">) {
-  const actor = await requireActor();
-  if (!actor.isAdmin) notFound();
+/** One report: what they wrote, the picture, the page, the console and errors, the commit. Super users only (D-057). */
+export default async function FeedbackReportPage({ params, searchParams }: PageProps<"/superuser/feedback/[id]">) {
+  const actor = await requireSuperUser();
   const { id } = await params;
   const { error, from } = await searchParams;
   const back = feedbackBack(from);

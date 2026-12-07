@@ -15,6 +15,13 @@ const nextConfig: NextConfig = {
       // syncs quietly on a teacher's launch, and Results has "Refresh from Canvas".
       { source: "/courses/:courseId/students", destination: "/courses/:courseId/results", permanent: true },
       { source: "/courses/:courseId/setup/class-list", destination: "/courses/:courseId/results", permanent: true },
+      // The DALAA team's pages moved to the superuser portal on 2026-12-07 (D-057). Anyone
+      // who isn't a super user gets the same 404 there as they got here.
+      { source: "/admin/team", destination: "/superuser/people", permanent: true },
+      { source: "/admin/settings", destination: "/superuser/settings", permanent: true },
+      { source: "/admin/models", destination: "/superuser/models", permanent: true },
+      { source: "/admin/usage.csv", destination: "/superuser/logs/usage.csv", permanent: true },
+      { source: "/settings/feedback/:rest*", destination: "/superuser/feedback/:rest*", permanent: true },
     ];
   },
 };

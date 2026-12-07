@@ -15,7 +15,7 @@ import {
 import { setCourseBudget, setDepartmentBudget, type BudgetInput } from "@/departments/budget";
 import { setDepartmentModels } from "@/departments/models";
 import { removeSampleData } from "@/departments/samples";
-import { back } from "../back";
+import { back } from "@/components/portal-back";
 
 const text = (form: FormData, key: string) => String(form.get(key) ?? "").trim();
 const role = (form: FormData): MemberRole => (form.get("role") === "admin" ? "admin" : "teacher");

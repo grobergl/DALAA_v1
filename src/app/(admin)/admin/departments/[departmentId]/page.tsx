@@ -14,7 +14,7 @@ import { departmentBudgets } from "@/departments/budget";
 import { getDepartment, type Member, type MemberRole } from "@/departments/departments";
 import { pickableModels } from "@/departments/models";
 import { Panel } from "@/results/insights-charts";
-import { Notices } from "../../notices";
+import { Notices } from "@/components/portal-notices";
 import { addMemberAction, removeCourseAction, removeMemberAction, setModelsAction, updateDepartmentAction } from "../actions";
 import { BudgetBar } from "../budget-bar";
 import { CourseBudgetForm, DepartmentBudgetForm } from "../budget-forms";

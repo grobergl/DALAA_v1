@@ -2,24 +2,24 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { dailyAlertUsd } from "@/admin/accounts";
 import { currentDefaultModels } from "@/ai/models";
+import { requireSuperUser } from "@/auth/guards";
+import { Notices } from "@/components/portal-notices";
 import { Button, inputStyles, PageHeader } from "@/components/ui";
 import { db } from "@/db/client";
 import { Panel } from "@/results/insights-charts";
-import { dailyAlertAction } from "../actions";
-import { requireSuperAdmin } from "../guard";
+import { dailyAlertAction } from "./actions";
 
 export const metadata: Metadata = { title: "Settings" };
 
-/** Site-wide settings for DALAA staff. */
-export default async function AdminSettingsPage({ searchParams }: PageProps<"/admin/settings">) {
-  await requireSuperAdmin();
+/** Site-wide settings for the DALAA team. */
+export default async function SuperuserSettingsPage({ searchParams }: PageProps<"/superuser/settings">) {
+  await requireSuperUser();
   const sp = await searchParams;
   const [alert, models] = await Promise.all([dailyAlertUsd(db()), currentDefaultModels(db())]);
   return (
     <>
       <PageHeader title="Settings" />
-      {typeof sp.done === "string" && <p role="status" className="rounded-panel bg-accent-soft px-4 py-2">{sp.done}</p>}
-      {typeof sp.error === "string" && <p role="alert" className="rounded-panel bg-danger-soft px-4 py-2 text-danger">{sp.error}</p>}
+      <Notices sp={sp} />
       <div className="flex max-w-2xl flex-col gap-4">
         <Panel title="Daily spend alert" note="The Overview turns red when DALAA pays more than this in 24 hours. Nothing stops; it's a flag for you.">
           <form action={dailyAlertAction} className="flex flex-wrap items-end gap-3">
@@ -37,10 +37,10 @@ export default async function AdminSettingsPage({ searchParams }: PageProps<"/ad
             <dt className="text-sm text-muted">Grading and drafting</dt>
             <dd translate="no">{models.grader}</dd>
           </dl>
-          <Link href="/admin/models" className="text-accent-text hover:underline">Change them on Models</Link>
+          <Link href="/superuser/models" className="text-accent-text hover:underline">Change them on Models</Link>
         </Panel>
         <Panel title="Feedback reports">
-          <Link href="/settings/feedback" className="text-accent-text hover:underline">See what people sent with the Feedback button</Link>
+          <Link href="/superuser/feedback" className="text-accent-text hover:underline">See what people sent with the Feedback button</Link>
         </Panel>
       </div>
     </>

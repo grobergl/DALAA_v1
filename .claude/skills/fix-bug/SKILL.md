@@ -11,7 +11,7 @@ signed-in page. The report is a row in `feedback_reports`
 the kind (`bug`, `confusing`, `idea`), what they wrote, the page URL, a JPEG of
 the page, the last 25 console warnings/errors and thrown errors, the viewport
 and colour scheme, and the deployed commit (`app_commit`, NULL on a local
-build). Admins read the same thing at `/settings/feedback/<id>`.
+build). Super users read the same thing at `/superuser/feedback/<id>`.
 
 ## Input
 
@@ -82,7 +82,7 @@ A report id, full or its first 8 characters. Call it `$ID`.
      what you found.
    - `npm run feedback -- resolve $ID <merge sha>` once the fix is merged and
      deployed; it resolves the report and marks the fix `fixed`. An admin can
-     also click **Mark resolved** on `/settings/feedback/<id>`.
+     also click **Mark resolved** on `/superuser/feedback/<id>`.
    - `npm run feedback -- list` shows what's still open.
 
 7. **`.bugs/` stays local.** It's gitignored; never commit it. Screenshots can

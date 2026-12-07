@@ -10,16 +10,16 @@ export const metadata: Metadata = { title: "Settings" };
 /**
  * Settings outside a course (a direct sign-in, and admins). The same DALAA
  * preferences every course's Setup tab has (2026-12-02), plus signing out and,
- * for admins, the admin dashboard.
+ * for super users, a way into their portals.
  */
 export default async function SettingsPage({ searchParams }: PageProps<"/settings">) {
   const actor = await requireActor();
   const sp = await searchParams;
   const adminCard: ReactNode = actor.isAdmin && (
-    <PreferenceSection title="DALAA admin" note="AI spend and credit across every teacher and course, and what people sent with the Feedback button.">
+    <PreferenceSection title="DALAA admin" note="AI spend across every department, and the DALAA team's own pages: feedback, models, people.">
       <div className="flex flex-wrap gap-3">
-        <ButtonLink href="/admin" variant="secondary">Open the admin dashboard</ButtonLink>
-        <ButtonLink href="/settings/feedback" variant="secondary">See feedback reports</ButtonLink>
+        <ButtonLink href="/admin" variant="secondary">Open the admin portal</ButtonLink>
+        <ButtonLink href="/superuser" variant="secondary">Open the superuser portal</ButtonLink>
       </div>
     </PreferenceSection>
   );

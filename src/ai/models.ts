@@ -1,6 +1,6 @@
 /**
  * Which model does what (D-026, D-054). Vercel AI Gateway model strings: the
- * ranked lists super admins set in /admin/models (src/ai/model-list.ts), or,
+ * ranked lists super users set in /superuser/models (src/ai/model-list.ts), or,
  * while those are empty, CHAT_MODEL / GRADER_MODEL from the environment.
  * Locally the gateway reads AI_GATEWAY_API_KEY; on Vercel it uses OIDC.
  *
@@ -129,7 +129,7 @@ export async function aiForAttempt(db: Db, attemptId: string) {
   return aiFor(db, row?.course_id ?? null);
 }
 
-/** DALAA's environment model ids, the fallback while /admin/models is empty, for screens that name them. */
+/** DALAA's environment model ids, the fallback while /superuser/models is empty, for screens that name them. */
 export function defaultModels(): { chat: string; grader: string } {
   return { chat: process.env.CHAT_MODEL?.trim() || "not set", grader: process.env.GRADER_MODEL?.trim() || "not set" };
 }
