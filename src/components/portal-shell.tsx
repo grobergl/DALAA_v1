@@ -23,6 +23,7 @@ export function PortalShell({
   groups,
   switcher,
   topLinks,
+  sidebar,
   children,
 }: {
   actor: Actor;
@@ -35,6 +36,8 @@ export function PortalShell({
   switcher?: ReactNode;
   /** small links top right, before the person's name */
   topLinks?: ReactNode;
+  /** in place of the sidebar drawn from `groups`, when a portal adds links from the address */
+  sidebar?: ReactNode;
   children: ReactNode;
 }) {
   return (
@@ -47,12 +50,13 @@ export function PortalShell({
         Skip to content
       </a>
       <header className="sticky top-0 z-10 border-b border-border-strong bg-surface">
-        <div className="flex h-14 items-center gap-3 px-4">
+        {/* On a phone the switcher takes its own row under the logo and links; there's no room beside them. */}
+        <div className="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5 sm:flex-nowrap">
           <Link href={home} aria-label={`${title} home`} className="shrink-0">
             <Logo height={24} />
           </Link>
-          <span className="truncate text-sm text-muted">{title}</span>
-          {switcher}
+          <span className="hidden truncate text-sm text-muted sm:block">{title}</span>
+          {switcher && <div className="order-last flex w-full min-w-0 sm:order-none sm:w-auto">{switcher}</div>}
           <div className="ml-auto flex items-center gap-3 text-sm">
             {topLinks}
             <span className="hidden max-w-48 truncate text-muted sm:block" title={actor.displayName}>
@@ -65,7 +69,7 @@ export function PortalShell({
         </div>
       </header>
       <div className="flex flex-1 flex-col md:flex-row">
-        <PortalSidebar groups={groups} label={title} />
+        {sidebar ?? <PortalSidebar groups={groups} label={title} />}
         <main id="main" className="min-w-0 flex-1 px-4 pt-6 pb-24 sm:px-8">
           <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">{children}</div>
         </main>

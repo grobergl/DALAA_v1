@@ -25,7 +25,8 @@ that does everything at a mediocre level.
 
 **Audience:** a handful of BYU instructors, pilot Winter 2027. DALAA runs only
 inside Canvas, as an LTI 1.3 tool (D-047); outside Canvas there's only a
-public landing page and the DALAA team's sign-in into `/admin` (D-051).
+public landing page and the sign-in into the two portals: `/admin` for
+department admins and `/superuser` for the DALAA team (D-051, D-057).
 Scope: `docs/ROADMAP.md` (done · now · next for BYU · later); build what's
 "now" and "next" unless told otherwise.
 
@@ -123,9 +124,9 @@ Detailed design: `docs/CANVAS.md`. Non-negotiables:
   A launch, sync or signup whose email matches an existing user links to it
   (D-024).
 - **The LTI launch says who people are; Canvas's role decides teacher or
-  student per course.** Outside Canvas, a password signs in only an
-  allowlisted admin (`src/auth/password.ts`), and `admit()` (the dev
-  stand-in) never creates a student.
+  student per course.** Outside Canvas, a password signs in only a
+  super user or a department admin (`src/auth/password.ts`), and `admit()`
+  (the dev stand-in) never creates a student.
 - **Roster sync adds and flags; it never deletes.**
 - **Grades post on an explicit push, never automatically** (AGS). An unconfirmed push
   is never recorded as sent. A grade edited in Canvas is a category to report,

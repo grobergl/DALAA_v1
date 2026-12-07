@@ -1,7 +1,7 @@
 import { simulateReadableStream } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { AiPausedError, balance, weekWindow } from "@/ai/billing";
+import { AiPausedError, weekWindow } from "@/ai/billing";
 import { generateReply } from "@/ai/call";
 import { lastDays, spendSummary } from "@/ai/usage";
 import type { Actor } from "@/db/scope";
@@ -9,9 +9,7 @@ import type { Db } from "@/db/types";
 import { testDb } from "@/test/db";
 import {
   dailyAlertUsd,
-  grantCredit,
   listCourses,
-  listGrants,
   listTeachers,
   NotAdminError,
   setDailyAlertUsd,
@@ -69,41 +67,17 @@ describe("the admin dashboard's data", () => {
   const call = () => generateReply(db, costing("0.5"), { purpose: "chat.reply", courseId: course }, { prompt: "hi" });
 
   it("refuses every write, and shows nothing, to a teacher who isn't an admin", async () => {
-    await expect(grantCredit(db, teacher, teacher.userId, 100, "me")).rejects.toThrow(NotAdminError);
     await expect(setPaused(db, teacher, teacher.userId, "x")).rejects.toThrow(NotAdminError);
     await expect(setDailyAlertUsd(db, teacher, 5)).rejects.toThrow(NotAdminError);
-    await expect(listGrants(db, teacher, teacher.userId)).rejects.toThrow(NotAdminError);
     expect(await listTeachers(db, teacher, weekWindow(new Date()))).toEqual([]);
     expect(await listCourses(db, teacher)).toEqual([]);
     expect(await teacherForAdmin(db, teacher, teacher.userId)).toBeNull();
   });
 
-  it("grants credit with a reason, logs who gave it, and the balance follows", async () => {
-    await grantCredit(db, admin, teacher.userId, 20, " Winter pilot ");
-    await grantCredit(db, admin, teacher.userId, -5, "Typo");
-    await call();
-    expect((await balance(db, teacher.userId)).usd).toBeCloseTo(14.5);
-    const grants = await listGrants(db, admin, teacher.userId);
-    expect(grants.map((g) => [g.amountUsd, g.reason, g.grantedBy])).toEqual([
-      [-5, "Typo", "staffer"],
-      [20, "Winter pilot", "staffer"],
-    ]);
-  });
-
-  it("refuses a zero, huge or unexplained grant", async () => {
-    await expect(grantCredit(db, admin, teacher.userId, 0, "x")).rejects.toThrow(/not zero/);
-    await expect(grantCredit(db, admin, teacher.userId, 1e6, "x")).rejects.toThrow(/between/);
-    await expect(grantCredit(db, admin, teacher.userId, Number.NaN, "x")).rejects.toThrow(/between/);
-    await expect(grantCredit(db, admin, teacher.userId, 5, "  ")).rejects.toThrow(/why/);
-    expect(await listGrants(db, admin, teacher.userId)).toEqual([]);
-  });
-
-  it("lists the teacher with their balance, week's spend and courses", async () => {
-    await grantCredit(db, admin, teacher.userId, 2, "pilot");
+  it("lists the teacher with their week's spend and courses", async () => {
     await call();
     const [row] = (await listTeachers(db, admin, weekWindow(new Date()))).filter((t) => t.userId === teacher.userId);
     expect(row).toMatchObject({ name: "prof", billing: "dalaa", paused: false, courses: 1 });
-    expect(row.balanceUsd).toBeCloseTo(1.5);
     expect(row.weekUsd).toBeCloseTo(0.5);
     const [c] = await listCourses(db, admin);
     expect(c).toMatchObject({ title: "Econ", teachers: "prof", payer: "prof", students: 0 });

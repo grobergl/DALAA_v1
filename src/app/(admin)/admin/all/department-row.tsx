@@ -4,7 +4,7 @@ import { readableLoginId } from "@/auth/readable-id";
 import { ViewAsButton } from "@/components/view-as-button";
 import type { Department, DepartmentCourse, Member } from "@/departments/departments";
 import { isSampleLogin } from "@/departments/samples";
-import { BudgetBar } from "./budget-bar";
+import { BudgetBar } from "@/components/budget-bar";
 
 /** "Sample" beside a sample department or person (samples.ts). */
 export function SampleChip() {
@@ -14,10 +14,9 @@ export function SampleChip() {
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /**
- * A department's or the "No department" courses (D-056): each with its
- * teachers (linking to their page), students, and its own budget when it has
- * one. `extra` adds something under a course, like the budget form for a
- * course with no department.
+ * A department's courses (D-056): each with its teachers (linking to their
+ * page), students, and its own budget when it has one. `extra` adds
+ * something under a course.
  */
 export function CourseList({
   courses,
@@ -46,7 +45,7 @@ export function CourseList({
                   c.teacherList.map((t, i) => (
                     <span key={t.userId}>
                       {i > 0 && ", "}
-                      <Link href={`/admin/teachers/${t.userId}`} className="text-accent-text hover:underline">
+                      <Link href={`/superuser/teachers/${t.userId}`} className="text-accent-text hover:underline">
                         {t.name}
                       </Link>
                     </span>
@@ -113,7 +112,7 @@ export function DepartmentRow({
           </span>
         </span>
         <BudgetBar budget={d.budget} label={`${d.name} budget`} compact />
-        <Link href={`/admin/departments/${d.id}`} className="text-sm font-medium whitespace-nowrap text-accent-text hover:underline">
+        <Link href={`/admin/d/${d.id}`} className="text-sm font-medium whitespace-nowrap text-accent-text hover:underline">
           Manage
         </Link>
       </summary>
@@ -122,7 +121,7 @@ export function DepartmentRow({
         <section aria-label={`${d.name} admins`} className="flex flex-col gap-1">
           <h3 className="text-xs font-bold tracking-wide text-muted uppercase">Admins</h3>
           {admins.length === 0 ? (
-            <p className="text-sm text-muted">No admins yet. {superAdmin ? "Add one on Manage." : null}</p>
+            <p className="text-sm text-muted">No admins yet. {superAdmin ? <>Tick one on <Link href="/superuser/people" className="text-accent-text hover:underline">People</Link>.</> : null}</p>
           ) : (
             <ul className="flex flex-col divide-y divide-border">
               {admins.map((a) => (
@@ -136,7 +135,7 @@ export function DepartmentRow({
                     )}
                     {isSampleLogin(a.loginId) && <SampleChip />}
                   </span>
-                  {superAdmin && a.userId !== actorId && <ViewAsButton subjectId={a.userId} door="department" returnTo="/admin/departments" />}
+                  {superAdmin && a.userId !== actorId && <ViewAsButton subjectId={a.userId} door="department" returnTo="/admin/all" />}
                 </li>
               ))}
             </ul>

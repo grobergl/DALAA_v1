@@ -65,16 +65,6 @@ export async function switchToDalaaCredits(db: Db, actor: Actor): Promise<void> 
   );
 }
 
-/** "Decide later" on the first-launch step: DALAA credits, and the step doesn't come back. */
-export async function decideLater(db: Db, actor: Actor): Promise<void> {
-  requireTeacher(actor);
-  await db.query(
-    `insert into ai_accounts (user_id, welcomed_at) values ($1, now())
-     on conflict (user_id) do update set welcomed_at = coalesce(ai_accounts.welcomed_at, now()), updated_at = now()`,
-    [actor.userId],
-  );
-}
-
 /** The models a teacher on their own key picked (null = DALAA's choice). */
 export async function setOwnModels(db: Db, actor: Actor, chat: string | null, grader: string | null): Promise<void> {
   requireTeacher(actor);

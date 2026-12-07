@@ -19,7 +19,7 @@ import {
 } from "ai";
 import type { z } from "zod";
 import type { Db } from "@/db/types";
-import { AiPausedError, aiPaused } from "./billing";
+import { AiPausedError, aiBlocked } from "./billing";
 import { statusOf } from "./openrouter";
 
 /** Who a call was for, so the ledger can be read per course and per student. */
@@ -106,11 +106,19 @@ type LedgerRow = {
   providerMetadata?: unknown;
   billedTo?: "dalaa" | "own_key";
   errorKind?: ErrorKind;
+  /** How long the call took, in ms; NULL when unknown (never 0 for unknown). */
+  latencyMs?: number | null;
 };
+
+/** A measured duration as whole milliseconds, or NULL when there's no usable measurement. */
+export function latencyMs(ms: unknown): number | null {
+  return typeof ms === "number" && Number.isFinite(ms) && ms >= 0 ? Math.round(ms) : null;
+}
 
 /**
  * Writes one ledger row (two when a teacher's key was refused and DALAA's
- * model answered: the refused call, then the answer). A ledger failure is
+ * model answered: the refused call, then the answer). A failed call's latency
+ * is unknown (NULL). A ledger failure is
  * logged, not thrown: it must not cost the student their turn.
  */
 async function record(db: Db, ctx: AiCallContext, row: LedgerRow): Promise<void> {
@@ -121,8 +129,8 @@ async function record(db: Db, ctx: AiCallContext, row: LedgerRow): Promise<void>
     // with no course (a script) has none.
     await db.query(
       `insert into ai_calls (purpose, model, user_id, course_id, ok, input_tokens, output_tokens, cost_usd, generation_id,
-                             payer_id, billed_to, error_kind, fell_back_from)
-       select $1, $2, $3, $4::uuid, $5, $6, $7, $8, $9, p.payer_id, case when p.payer_id is null then null else $10 end, $11, $12
+                             payer_id, billed_to, error_kind, fell_back_from, latency_ms)
+       select $1, $2, $3, $4::uuid, $5, $6, $7, $8, $9, p.payer_id, case when p.payer_id is null then null else $10 end, $11, $12, $13
        from (select (select coalesce(ai_payer_id, created_by) from courses where id = $4::uuid) as payer_id) p`,
       [
         ctx.purpose,
@@ -137,6 +145,7 @@ async function record(db: Db, ctx: AiCallContext, row: LedgerRow): Promise<void>
         row.billedTo ?? billedTo(row.providerMetadata),
         row.ok ? null : (row.errorKind ?? "other"),
         row.ok ? gatewayFellBackFrom(row.providerMetadata) : null,
+        latencyMs(row.latencyMs),
       ],
     );
   } catch (error) {
@@ -153,10 +162,17 @@ function ledger(db: Db, ctx: AiCallContext) {
   const writes: Promise<void>[] = [];
   return {
     callbacks: {
-      onLanguageModelCallEnd: (e: { modelId: string; usage: LanguageModelUsage; providerMetadata?: unknown }) => {
+      onLanguageModelCallEnd: (e: {
+        modelId: string;
+        usage: LanguageModelUsage;
+        providerMetadata?: unknown;
+        performance?: { responseTimeMs?: number };
+      }) => {
         const answeredBy = (e.providerMetadata as { dalaa?: { answeredBy?: unknown } } | undefined)?.dalaa?.answeredBy;
         const model = typeof answeredBy === "string" ? answeredBy : (gatewayAnsweredBy(e.providerMetadata) ?? e.modelId);
-        writes.push(record(db, ctx, { model, ok: true, usage: e.usage, providerMetadata: e.providerMetadata }));
+        writes.push(
+          record(db, ctx, { model, ok: true, usage: e.usage, providerMetadata: e.providerMetadata, latencyMs: e.performance?.responseTimeMs }),
+        );
       },
       onStepError: (e: { modelId: string; error?: unknown }) => {
         writes.push(record(db, ctx, { model: e.modelId, ok: false, errorKind: errorKind(e.error) }));
@@ -168,9 +184,10 @@ function ledger(db: Db, ctx: AiCallContext) {
   };
 }
 
-/** Staff's pause (D-049) is the one thing that stops a call; it throws before any model is asked. */
+/** A pause or a spent budget under a hard stop (`aiBlocked`) stops a call; it throws before any model is asked. */
 async function refuseIfPaused(db: Db, ctx: AiCallContext): Promise<void> {
-  if (ctx.courseId && (await aiPaused(db, ctx.courseId))) throw new AiPausedError();
+  const reason = ctx.courseId ? await aiBlocked(db, ctx.courseId) : null;
+  if (reason) throw new AiPausedError(reason);
 }
 
 /** A whole text reply at once. */
@@ -309,9 +326,10 @@ export async function transcribeSpeech(
 ): Promise<string> {
   await refuseIfPaused(db, ctx);
   const modelId = typeof model === "string" ? model : model.modelId;
+  const started = performance.now();
   try {
     const result = await transcribe({ model, audio, abortSignal, maxRetries: 1 });
-    await record(db, ctx, { model: modelId, ok: true, providerMetadata: result.providerMetadata });
+    await record(db, ctx, { model: modelId, ok: true, providerMetadata: result.providerMetadata, latencyMs: performance.now() - started });
     return result.text.trim();
   } catch (error) {
     await record(db, ctx, { model: modelId, ok: false });

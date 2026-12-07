@@ -8,7 +8,7 @@ import { testDb } from "@/test/db";
 import type { Actor } from "@/db/scope";
 import type { Db } from "@/db/types";
 import { dictate, DICTATION_REFUSED, finishChat, MAX_DICTATION_BYTES, readChat, sendTurn, type ChatModels, type SendResult } from "./chat";
-import { AI_PAUSED, dailyLimitReached } from "./student-messages";
+import { AI_BUDGET_SPENT, AI_PAUSED, dailyLimitReached } from "./student-messages";
 import { STUDY_CHAT } from "./create";
 import type { StudyChatSettings } from "./schema";
 import { answering, draft, mirrorMaterials } from "./test-fixtures";
@@ -276,6 +276,23 @@ describe("a student's Study Chat", () => {
     expect(await send("Hi")).toEqual({ kind: "refused", reason: AI_PAUSED });
     expect(await turns()).toEqual([]);
     expect(models.reply.doStreamCalls).toHaveLength(0);
+  });
+
+  it("when the department's hard stop has cut AI off, says so plainly and the message costs the student nothing (D-057)", async () => {
+    await db.query("update courses set daily_message_limit = 1 where id = $1", [course]);
+    const [{ id: dept }] = await db.query<{ id: string }>(
+      `insert into departments (institution_id, name, budget_usd, budget_period, budget_hard_stop)
+       select institution_id, 'Stopped', 1, 'month', true from courses where id = $1 returning id`,
+      [course],
+    );
+    await db.query("update courses set department_id = $2 where id = $1", [course, dept]);
+    await db.query("insert into ai_calls (purpose, model, course_id, ok, cost_usd, billed_to) values ('chat.reply', 'm/x', $1, true, 2, 'dalaa')", [course]);
+    expect(await send("Hi")).toEqual({ kind: "refused", reason: AI_BUDGET_SPENT });
+    expect(await turns()).toEqual([]);
+    expect(models.reply.doStreamCalls).toHaveLength(0);
+    // The budget is raised: the same student's first message of the day goes through.
+    await db.query("update departments set budget_usd = 100 where id = $1", [dept]);
+    expect(await send("Hi")).toMatchObject({ ok: true });
   });
 
   it("stops a student at the course's daily message limit; failed replies don't count (D-049)", async () => {

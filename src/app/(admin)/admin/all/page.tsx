@@ -1,0 +1,106 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { listModels } from "@/ai/model-list";
+import { can } from "@/auth/access";
+import { requireSuperUser } from "@/auth/guards";
+import { Button, EmptyState, inputStyles, PageHeader } from "@/components/ui";
+import { db } from "@/db/client";
+import { getDepartment, listDepartments, type DepartmentCourse } from "@/departments/departments";
+import { sampleCounts } from "@/departments/samples";
+import { Panel } from "@/results/insights-charts";
+import { Notices } from "@/components/portal-notices";
+import { removeSamplesAction } from "../actions";
+import { DepartmentRow } from "./department-row";
+
+export const metadata: Metadata = { title: "All departments" };
+
+const has = (q: string, ...texts: string[]) => texts.some((t) => t.toLowerCase().includes(q));
+const courseMatches = (q: string, c: DepartmentCourse) => has(q, c.title, c.code, c.term, c.teachers);
+
+/**
+ * All departments (D-053, D-056, D-057): the super users' view of the admin
+ * portal. Each department opens to show its admins and its courses with
+ * their teachers, and its budget bar; "Manage" goes to its own pages. Every
+ * course is in one: courses no other department takes are in the DALAA
+ * department, run by the DALAA team. A department's admins never see this
+ * list; they start on their own department (`/admin`).
+ */
+export default async function AllDepartmentsPage({ searchParams }: PageProps<"/admin/all">) {
+  const actor = await requireSuperUser();
+  const access = can(actor);
+  const sp = await searchParams;
+  const q = String(sp.q ?? "").trim().toLowerCase();
+  const departments = await listDepartments(db(), actor);
+  const [details, samples, models] = await Promise.all([
+    Promise.all(departments.map((d) => getDepartment(db(), actor, d.id))),
+    access.superAdmin ? sampleCounts(db()) : Promise.resolve(null),
+    listModels(db()),
+  ]);
+  const names = new Map(models.map((m) => [m.modelId, m.name]));
+  const modelName = (id: string) => names.get(id) ?? id;
+
+  const shown = departments.flatMap((d, i) => {
+    const detail = details[i];
+    if (!detail) return [];
+    const whole = !q || has(q, d.name, ...d.adminNames);
+    const courses = whole ? detail.courses : detail.courses.filter((c) => courseMatches(q, c));
+    if (!whole && courses.length === 0) return [];
+    return [{ department: d, admins: detail.admins, courses }];
+  });
+  const sampleTotal = samples ? samples.departments + samples.people + samples.courses : 0;
+
+  return (
+    <>
+      <PageHeader
+        title="All departments"
+        description="Each department sets its own AI budget and models. Open one to see its admins, courses and teachers. Courses no other department takes are in the DALAA department, which the DALAA team runs."
+      />
+      <Notices sp={sp} />
+
+      <form className="flex max-w-xl items-end gap-2" role="search">
+        <label htmlFor="q" className="sr-only">Find a department, course or teacher</label>
+        <input id="q" name="q" defaultValue={q} placeholder="Find a department, course or teacher" className={`${inputStyles} min-w-0 flex-1`} />
+        <Button variant="secondary">Find</Button>
+        {q && (
+          <Link href="/admin/all" className="pb-2 text-sm whitespace-nowrap text-accent-text hover:underline">
+            Show all
+          </Link>
+        )}
+      </form>
+
+      {departments.length === 0 ? (
+        <EmptyState title="No departments yet">
+          Add one on <Link href="/superuser/departments" className="text-accent-text hover:underline">Departments</Link> in the superuser portal.
+        </EmptyState>
+      ) : shown.length === 0 ? (
+        <EmptyState title="Nothing matches that">Try part of a department, course, or teacher&apos;s name.</EmptyState>
+      ) : (
+        <div className="flex flex-col gap-3">
+          {shown.map(({ department, admins, courses }) => (
+            <DepartmentRow
+              key={department.id}
+              department={department}
+              admins={admins}
+              courses={courses}
+              actorId={actor.userId}
+              superAdmin={access.superAdmin}
+              modelName={modelName}
+              open={Boolean(q) || shown.length === 1}
+            />
+          ))}
+        </div>
+      )}
+
+      {samples && sampleTotal > 0 && (
+        <Panel
+          title="Sample departments"
+          note={`Made-up departments, people, courses and spending marked "Sample", so this page has something to show: ${samples.departments} departments, ${samples.people} people, ${samples.courses} courses. Nobody can sign in as them. Their made-up spending shows on Overview until they're removed. Real ones are never touched.`}
+        >
+          <form action={removeSamplesAction}>
+            <Button variant="secondary">Remove the sample departments</Button>
+          </form>
+        </Panel>
+      )}
+    </>
+  );
+}

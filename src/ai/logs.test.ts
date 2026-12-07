@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { Db } from "@/db/types";
 import { testDb } from "@/test/db";
-import { errorKindLabel, loggedModels, recentCalls } from "./logs";
+import { errorKindLabel, latencyByModel, latencyLabel, loggedModels, recentCalls } from "./logs";
 
 describe("Logs: the most recent AI calls", () => {
   let db: Db;
@@ -57,6 +57,36 @@ describe("Logs: the most recent AI calls", () => {
     expect((await recentCalls(db, { failedOnly: true })).map((r) => r.errorKind)).toEqual(["rate_limit"]);
     expect(await recentCalls(db, { departmentId: dept, failedOnly: true, model: "b/next" })).toEqual([]);
     expect(await recentCalls(db, {}, 2)).toHaveLength(2);
+  });
+
+  it("shows each call's latency and keeps an unknown one NULL", async () => {
+    await db.query("update ai_calls set latency_ms = 900 where model = 'a/first' and ok");
+    const rows = await recentCalls(db, { model: "a/first" });
+    expect(rows.map((r) => r.latencyMs)).toEqual([null, 900]);
+  });
+
+  it("gives the median and 95th percentile latency per model, leaving out failures and unknowns", async () => {
+    await db.query("delete from ai_calls");
+    const at = "2026-12-07T10:00:00Z";
+    for (let ms = 100; ms <= 2000; ms += 100) {
+      await db.query("insert into ai_calls (purpose, model, ok, latency_ms, created_at) values ('chat.reply', 'm/slow', true, $1, $2)", [ms, at]);
+    }
+    await db.query("insert into ai_calls (purpose, model, ok, latency_ms, created_at) values ('chat.reply', 'm/fast', true, 50, $1)", [at]);
+    await db.query("insert into ai_calls (purpose, model, ok, latency_ms, created_at) values ('chat.reply', 'm/fast', true, null, $1)", [at]);
+    await db.query("insert into ai_calls (purpose, model, ok, error_kind, created_at) values ('chat.reply', 'm/fast', false, 'server', $1)", [at]);
+    await db.query("insert into ai_calls (purpose, model, ok, latency_ms, created_at) values ('chat.reply', 'm/old', true, 10, '2026-12-05T10:00:00Z')");
+    const from = new Date("2026-12-06T12:00:00Z");
+    const to = new Date("2026-12-07T12:00:00Z");
+    expect(await latencyByModel(db, from, to)).toEqual([
+      { model: "m/slow", calls: 20, medianMs: 1050, p95Ms: 1905 },
+      { model: "m/fast", calls: 1, medianMs: 50, p95Ms: 50 },
+    ]);
+  });
+
+  it("writes a latency in words", () => {
+    expect(latencyLabel(null)).toBe("—");
+    expect(latencyLabel(850)).toBe("850 ms");
+    expect(latencyLabel(12_380)).toBe("12.4 s");
   });
 
   it("lists the models that have calls, for the filter", async () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { adminNav } from "@/app/(admin)/admin/nav";
+import { adminHome, adminNav, departmentNav } from "@/app/(admin)/admin/nav";
 import { superuserNav } from "@/app/(superuser)/superuser/nav";
 import { currentPortalLink, PORTAL_ICONS, type PortalGroup } from "./portal-nav";
 
@@ -40,27 +40,50 @@ describe("currentPortalLink", () => {
   });
 });
 
+describe("departmentNav", () => {
+  it("lists a department's six pages, marking Overview only on its own page", () => {
+    const groups = [departmentNav("d1"), ...adminNav({ superAdmin: true, departmentCount: 0 })];
+    expect(hrefs([groups[0]])).toEqual(["/admin/d/d1", "/admin/d/d1/budget", "/admin/d/d1/models", "/admin/d/d1/teachers", "/admin/d/d1/admins", "/admin/d/d1/changes"]);
+    expect(currentPortalLink(groups, "/admin/d/d1")).toBe("/admin/d/d1");
+    expect(currentPortalLink(groups, "/admin/d/d1/budget")).toBe("/admin/d/d1/budget");
+  });
+});
+
 describe("adminNav", () => {
-  it("gives super admins every admin page, in groups", () => {
+  it("gives super users All departments, marked on that page", () => {
     const groups = adminNav({ superAdmin: true, departmentCount: 0 });
     expect(groups.map((g) => g.label)).toEqual(["DALAA"]);
-    expect(hrefs(groups)).toEqual(["/admin/departments"]);
-    expect(currentPortalLink(groups, "/admin/courses")).toBe("/admin/departments");
-    expect(currentPortalLink(groups, "/admin/teachers/t1")).toBe("/admin/departments");
+    expect(hrefs(groups)).toEqual(["/admin/all"]);
+    expect(currentPortalLink(groups, "/admin/all")).toBe("/admin/all");
+    expect(currentPortalLink(groups, "/admin/d/d1")).toBeNull();
   });
 
-  it("gives a department admin only their department, named for how many", () => {
-    expect(hrefs(adminNav({ superAdmin: false, departmentCount: 1 }))).toEqual(["/admin/departments"]);
-    expect(adminNav({ superAdmin: false, departmentCount: 1 })[0].links[0].label).toBe("Department");
-    expect(adminNav({ superAdmin: false, departmentCount: 2 })[0].links[0].label).toBe("Departments");
+  it("gives an admin of several departments the list of theirs, and an admin of one nothing extra", () => {
+    const several = adminNav({ superAdmin: false, departmentCount: 2 });
+    expect(hrefs(several)).toEqual(["/admin"]);
+    expect(currentPortalLink(several, "/admin")).toBe("/admin");
+    expect(currentPortalLink(several, "/admin/d/d1")).toBeNull();
+    expect(adminNav({ superAdmin: false, departmentCount: 1 })).toEqual([]);
   });
 
   it("uses only known icons", () => {
     for (const superAdmin of [true, false]) {
-      for (const link of adminNav({ superAdmin, departmentCount: 1 }).flatMap((g) => g.links)) {
+      for (const link of adminNav({ superAdmin, departmentCount: 2 }).flatMap((g) => g.links)) {
         expect(PORTAL_ICONS).toContain(link.icon);
       }
     }
+  });
+});
+
+describe("adminHome", () => {
+  it("sends a super user to All departments, even one who also runs a department", () => {
+    expect(adminHome({ superAdmin: true, departmentIds: [] })).toBe("/admin/all");
+    expect(adminHome({ superAdmin: true, departmentIds: ["d1"] })).toBe("/admin/all");
+  });
+
+  it("sends the admin of one department to it, and gives an admin of several the list", () => {
+    expect(adminHome({ superAdmin: false, departmentIds: ["d1"] })).toBe("/admin/d/d1");
+    expect(adminHome({ superAdmin: false, departmentIds: ["d1", "d2"] })).toBeNull();
   });
 });
 
@@ -72,6 +95,7 @@ describe("superuserNav", () => {
       "/superuser/logs",
       "/superuser/feedback",
       "/superuser/models",
+      "/superuser/departments",
       "/superuser/people",
       "/superuser/settings",
     ]);

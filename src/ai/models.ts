@@ -42,7 +42,12 @@ export function graderModel(): LanguageModel {
  * $0.003 a minute), since dictation shouldn't need setting up to work.
  */
 export function dictationModel(): TranscriptionModel {
-  return gateway.transcriptionModel(process.env.DICTATION_MODEL?.trim() || "openai/gpt-4o-mini-transcribe");
+  return gateway.transcriptionModel(dictationModelId());
+}
+
+/** The id `dictationModel` uses, for screens that name it. */
+export function dictationModelId(): string {
+  return process.env.DICTATION_MODEL?.trim() || "openai/gpt-4o-mini-transcribe";
 }
 
 type V4 = Exclude<LanguageModel, string | { specificationVersion: "v2" | "v3" }>;

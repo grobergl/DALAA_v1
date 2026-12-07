@@ -1,6 +1,6 @@
 /**
- * What DALAA staff see and change in /admin (D-049): every teacher's AI
- * account, credit grants, pauses, every course, and site-wide settings.
+ * What DALAA staff see and change in the superuser portal (D-049, D-057):
+ * every teacher's AI account, pauses, every course, and site-wide settings.
  * Every read is scoped by `everythingForAdmin`; every write refuses a
  * non-admin. Teachers' own pages never come here.
  */
@@ -28,8 +28,6 @@ export type TeacherRow = {
   billing: Billing;
   keyStatus: "ok" | "failed" | null;
   paused: boolean;
-  weeklyCapUsd: number | null;
-  balanceUsd: number;
   weekUsd: number;
   courses: number;
   lastCallAt: Date | null;
@@ -54,9 +52,6 @@ export async function listTeachers(db: Db, actor: Actor, week: { start: Date; en
     billing: Billing | null;
     key_status: "ok" | "failed" | null;
     paused: boolean;
-    weekly_cap_usd: string | null;
-    granted: string;
-    spent: string;
     week: string;
     courses: number;
     last_call: Date | null;
@@ -73,9 +68,6 @@ export async function listTeachers(db: Db, actor: Actor, week: { start: Date; en
               where m.user_id = u.id and m.role = 'teacher') as departments,
             (select count(*) from ai_calls c
               where c.payer_id = u.id and not c.ok and c.created_at > now() - interval '7 days')::int as failures7,
-            a.weekly_cap_usd::text,
-            (select coalesce(sum(amount_usd), 0) from credit_grants g where g.user_id = u.id)::text as granted,
-            (select coalesce(sum(cost_usd), 0) from ai_calls c where c.payer_id = u.id and c.billed_to = 'dalaa')::text as spent,
             (select coalesce(sum(cost_usd), 0) from ai_calls c
               where c.payer_id = u.id and c.created_at >= $${scope.values.length + 1}
                 and c.created_at < $${scope.values.length + 2})::text as week,
@@ -98,8 +90,6 @@ export async function listTeachers(db: Db, actor: Actor, week: { start: Date; en
     billing: r.billing ?? "dalaa",
     keyStatus: r.key_status,
     paused: r.paused,
-    weeklyCapUsd: r.weekly_cap_usd === null ? null : Number(r.weekly_cap_usd),
-    balanceUsd: Number(r.granted) - Number(r.spent),
     weekUsd: Number(r.week),
     courses: r.courses,
     lastCallAt: r.last_call,
@@ -162,36 +152,6 @@ export async function teacherForAdmin(
     ownKeyAllowed: await ownKeyAllowed(db, userId),
     courses: courses.map((c) => ({ courseId: c.id, title: c.title, code: c.code, term: c.term, pays: c.pays, usd30: Number(c.usd30) })),
   };
-}
-
-export type Grant = { id: string; amountUsd: number; reason: string; grantedBy: string | null; at: Date };
-
-export async function listGrants(db: Db, actor: Actor, userId: string): Promise<Grant[]> {
-  requireAdmin(actor);
-  const rows = await db.query<{ id: string; amount_usd: string; reason: string; granted_by: string | null; created_at: Date }>(
-    `select g.id, g.amount_usd::text, g.reason, u.display_name as granted_by, g.created_at
-       from credit_grants g left join users u on u.id = g.granted_by
-      where g.user_id = $1 order by g.created_at desc`,
-    [userId],
-  );
-  return rows.map((r) => ({ id: r.id, amountUsd: Number(r.amount_usd), reason: r.reason, grantedBy: r.granted_by, at: r.created_at }));
-}
-
-export const MAX_GRANT_USD = 10_000;
-
-/** Adds credit (or takes it back, with a negative amount). Append-only; the reason is required. */
-export async function grantCredit(db: Db, actor: Actor, userId: string, amountUsd: number, reason: string): Promise<void> {
-  requireAdmin(actor);
-  if (!Number.isFinite(amountUsd) || amountUsd === 0 || Math.abs(amountUsd) > MAX_GRANT_USD) {
-    throw new Error(`Enter an amount between −$${MAX_GRANT_USD} and $${MAX_GRANT_USD}, not zero`);
-  }
-  if (reason.trim() === "") throw new Error("Say why, for the record");
-  await db.query("insert into credit_grants (user_id, amount_usd, reason, granted_by) values ($1, $2, $3, $4)", [
-    userId,
-    amountUsd.toFixed(6),
-    reason.trim(),
-    actor.userId,
-  ]);
 }
 
 /** Pauses a teacher's AI (every course they pay for), or resumes it with `reason` null. */

@@ -1,6 +1,6 @@
 "use client";
 
-import { MagnifyingGlass, Trash } from "@phosphor-icons/react";
+import { MagnifyingGlass, Trash, Warning } from "@phosphor-icons/react";
 import { Fragment, useMemo, useState, useSyncExternalStore } from "react";
 import { inputStyles } from "@/components/ui";
 import { context, price } from "./format";
@@ -24,6 +24,7 @@ export type ModelRow = {
   testDetail: { reply?: string; error?: string; seconds: number } | null;
   calls30: number;
   pickedBy: number;
+  caution: string | null;
 };
 
 type Action = (form: FormData) => Promise<void>;
@@ -94,7 +95,7 @@ export function ModelsTable({
 }: {
   models: ModelRow[];
   purpose: "chat" | "grader";
-  actions: { rank: Action; enabled: Action; test: Action; testShown: Action; remove: Action };
+  actions: { rank: Action; enabled: Action; test: Action; testShown: Action; remove: Action; caution: Action };
 }) {
   // On / All models sticks for the session, as on MakeTheCase; with none on yet and no choice made, All.
   const saved = useSyncExternalStore(onStorage, readShowAll, () => null);
@@ -321,6 +322,7 @@ export function ModelsTable({
                             {m.pickedBy > 0 && `picked by ${m.pickedBy} ${m.pickedBy === 1 ? "department" : "departments"}`}
                           </span>
                         )}
+                        <Caution id={m.id} name={m.name} caution={m.caution} action={actions.caution} />
                       </td>
                       {has("provider") && (
                         <td className="py-2 pr-3">
@@ -397,6 +399,43 @@ export function ModelsTable({
         </div>
       )}
     </div>
+  );
+}
+
+/**
+ * The model's caution (D-057), shown to departments that pick it, under its
+ * name; "Add a caution" or "Edit" opens a one-line form, and saving it blank
+ * clears it.
+ */
+function Caution({ id, name, caution, action }: { id: string; name: string; caution: string | null; action: Action }) {
+  return (
+    <details className="mt-1 text-xs">
+      <summary className="cursor-pointer list-none">
+        {caution ? (
+          <span className="inline-flex items-start gap-1 text-warn-text">
+            <Warning size={14} aria-hidden className="mt-px shrink-0" />
+            <span>
+              {caution} <span className="font-medium text-accent-text hover:underline">Edit</span>
+            </span>
+          </span>
+        ) : (
+          <span className="font-medium text-accent-text hover:underline">Add a caution</span>
+        )}
+      </summary>
+      <form action={action} className="mt-1 flex flex-wrap items-center gap-2">
+        <Hidden fields={{ id }} />
+        <input
+          name="caution"
+          defaultValue={caution ?? ""}
+          maxLength={300}
+          aria-label={`Caution for ${name}`}
+          placeholder="e.g. Too weak for grading: scores drift"
+          className={`${inputStyles} w-72 max-w-full py-1 text-xs`}
+        />
+        <button className="rounded-control border border-border-strong bg-surface px-2 py-1 font-medium hover:bg-subtle">Save</button>
+        <span className="text-muted">Blank clears it.</span>
+      </form>
+    </details>
   );
 }
 

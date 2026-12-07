@@ -12,8 +12,7 @@ export const SETUP_TABS = [
 
 export type SetupTab = (typeof SETUP_TABS)[number]["slug"];
 
-/** A Setup sub-tab; `welcome` is the first-launch "how should DALAA pay for AI?" step on DALAA preferences. */
-export function setupPath(courseId: string, tab: SetupTab = "", options: { welcome?: boolean } = {}): string {
-  const base = `/courses/${courseId}/setup${tab ? `/${tab}` : ""}`;
-  return options.welcome && tab === "preferences" ? `${base}?welcome=1` : base;
+/** A Setup sub-tab's address. */
+export function setupPath(courseId: string, tab: SetupTab = ""): string {
+  return `/courses/${courseId}/setup${tab ? `/${tab}` : ""}`;
 }

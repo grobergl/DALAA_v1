@@ -6,13 +6,15 @@
  * - chosen by hand (`department_set_by = 'admin'`, "none" included): kept,
  *   whatever later launches say;
  * - else the department whose Canvas sub-account the course is in;
- * - else its teacher's department (a teacher is in at most one).
+ * - else its teacher's department (a teacher is in at most one);
+ * - else the DALAA department (D-057): every course is in a department.
  *
  * Super admins manage every department; a department's admins manage its
  * members (teachers only; admins are added by super admins) and courses.
  */
 
 import { can } from "@/auth/access";
+import { audit } from "@/auth/audit";
 import { and, departmentsForAdmin, type Actor } from "@/db/scope";
 import type { Db } from "@/db/types";
 import { courseBudgets, departmentBudgets, type Budget } from "./budget";
@@ -39,6 +41,7 @@ export class NotAllowedError extends Error {
 export type Department = {
   id: string;
   name: string;
+  kind: DepartmentKind;
   canvasAccountId: string | null;
   teachers: number;
   admins: number;
@@ -56,6 +59,17 @@ export type Department = {
 
 export type MemberRole = "admin" | "teacher";
 
+/**
+ * Everything is a department (D-057): 'standard' (a school or department),
+ * 'personal' (a self-governing teacher), or 'dala' (one per institution, run
+ * by the DALAA team; courses no other department takes belong to it).
+ */
+export type DepartmentKind = "standard" | "dala" | "personal";
+
+/** The institution's DALAA department, as SQL, for the institution id in `institution`. */
+export const dalaDepartment = (institution: string) =>
+  `(select dd.id from departments dd where dd.institution_id = ${institution} and dd.kind = 'dala')`;
+
 /** A Canvas custom field Canvas didn't fill comes through as its own `$Variable` text. */
 export function canvasValue(raw: string | undefined | null): string | null {
   const v = raw?.trim();
@@ -68,6 +82,7 @@ export async function listDepartments(db: Db, actor: Actor): Promise<Department[
   const rows = await db.query<{
     id: string;
     name: string;
+    kind: DepartmentKind;
     canvas_account_id: string | null;
     teachers: number;
     admins: number;
@@ -76,7 +91,7 @@ export async function listDepartments(db: Db, actor: Actor): Promise<Department[
     chat_model: string | null;
     grader_model: string | null;
   }>(
-    `select d.id, d.name, d.canvas_account_id, d.chat_model, d.grader_model,
+    `select d.id, d.name, d.kind, d.canvas_account_id, d.chat_model, d.grader_model,
             (select array_agg(u.display_name order by lower(u.display_name))
                from department_members m join users u on u.id = m.user_id
               where m.department_id = d.id and m.role = 'admin') as admin_names,
@@ -92,6 +107,7 @@ export async function listDepartments(db: Db, actor: Actor): Promise<Department[
   return rows.map((r) => ({
     id: r.id,
     name: r.name,
+    kind: r.kind,
     canvasAccountId: r.canvas_account_id,
     teachers: r.teachers,
     admins: r.admins,
@@ -118,12 +134,13 @@ export async function createDepartment(
       [actor.institutionId, name, canvasValue(input.canvasAccountId), actor.userId],
     )
     .catch((e: unknown) => Promise.reject(friendly(e)));
+  await audit(db, "department_created", actor.userId, null, null, { departmentId: row.id, department: name, canvasAccountId: canvasValue(input.canvasAccountId) });
   // Courses already in that sub-account join now, not on their next launch.
-  if (row && input.canvasAccountId) await reresolveCourses(db, actor.institutionId);
+  if (input.canvasAccountId) await reresolveCourses(db, actor.institutionId);
   return row.id;
 }
 
-/** Super admins: rename a department or change its Canvas sub-account. */
+/** Super admins: rename a department or change its Canvas sub-account; a real change is audited. */
 export async function updateDepartment(
   db: Db,
   actor: Actor,
@@ -133,14 +150,27 @@ export async function updateDepartment(
   if (!can(actor).manageDepartments) throw new NotAllowedError();
   const name = input.name.trim();
   if (!name) throw new Error("Give the department a name");
+  const canvasAccountId = canvasValue(input.canvasAccountId);
+  const [before] = await db.query<{ name: string; canvas_account_id: string | null }>(
+    "select name, canvas_account_id from departments where id = $1 and institution_id = $2",
+    [departmentId, actor.institutionId],
+  );
+  if (!before) throw new NotAllowedError();
+  if (before.name === name && before.canvas_account_id === canvasAccountId) return;
   await db
     .query("update departments set name = $3, canvas_account_id = $4 where id = $1 and institution_id = $2", [
       departmentId,
       actor.institutionId,
       name,
-      canvasValue(input.canvasAccountId),
+      canvasAccountId,
     ])
     .catch((e: unknown) => Promise.reject(friendly(e)));
+  await audit(db, "department_changed", actor.userId, null, null, {
+    departmentId,
+    department: name,
+    before: { name: before.name, canvasAccountId: before.canvas_account_id },
+    after: { name, canvasAccountId },
+  });
   await reresolveCourses(db, actor.institutionId);
 }
 
@@ -184,54 +214,87 @@ export async function addMember(
       );
       if (elsewhere) return { ok: false as const, reason: "in-another-department" as const };
     }
-    await tx.query(
-      `insert into department_members (department_id, user_id, role, added_by) values ($1, $2, $3, $4)
-       on conflict do nothing`,
-      [departmentId, user.id, role, actor.userId],
-    );
-    if (role === "teacher") {
-      // Adding a teacher by hand brings in their courses, including ones a removal had kept out.
-      await tx.query(
-        `update courses c set department_set_by = null
-          where c.department_set_by = 'admin' and c.department_id is null
-            and exists (select 1 from course_members cm
-                         where cm.course_id = c.id and cm.user_id = $1 and cm.role = 'instructor' and cm.status = 'active')`,
-        [user.id],
-      );
-      await reresolveCourses(tx, actor.institutionId);
+    if (role === "admin") {
+      await grantAdmin(tx, actor, departmentId, user.id);
+      return { ok: true as const, userId: user.id };
     }
+    await tx.query(
+      `insert into department_members (department_id, user_id, role, added_by) values ($1, $2, 'teacher', $3)
+       on conflict do nothing`,
+      [departmentId, user.id, actor.userId],
+    );
+    // Adding a teacher by hand brings in their courses, including ones a removal had kept out.
+    await tx.query(
+      `update courses c set department_set_by = null
+        where c.department_set_by = 'admin'
+          and (c.department_id is null or c.department_id = ${dalaDepartment("c.institution_id")})
+          and exists (select 1 from course_members cm
+                       where cm.course_id = c.id and cm.user_id = $1 and cm.role = 'instructor' and cm.status = 'active')`,
+      [user.id],
+    );
+    await reresolveCourses(tx, actor.institutionId);
     return { ok: true as const, userId: user.id };
   });
 }
 
 /**
- * Remove someone. A removed teacher's courses leave the department and stay
- * out (set by hand to none), so their next launch doesn't put them back.
+ * Remove someone. A removed teacher's courses leave the department for the
+ * DALAA department and stay out (set by hand), so their next launch doesn't
+ * put them back.
  */
 export async function removeMember(db: Db, actor: Actor, departmentId: string, userId: string, role: MemberRole): Promise<void> {
   const access = can(actor);
   if (role === "admin" ? !access.superAdmin : !access.manageDepartment(departmentId)) throw new NotAllowedError();
   await db.transaction(async (tx) => {
-    await tx.query("delete from department_members where department_id = $1 and user_id = $2 and role = $3", [
+    if (role === "admin") return revokeAdmin(tx, actor, departmentId, userId);
+    await tx.query("delete from department_members where department_id = $1 and user_id = $2 and role = 'teacher'", [
       departmentId,
       userId,
-      role,
     ]);
-    if (role === "teacher") {
-      await tx.query(
-        `update courses c set department_id = null, department_set_by = 'admin'
-          where c.department_id = $1
-            and exists (select 1 from course_members cm
-                         where cm.course_id = c.id and cm.user_id = $2 and cm.role = 'instructor')`,
-        [departmentId, userId],
-      );
-    }
+    await tx.query(
+      `update courses c set department_id = ${dalaDepartment("c.institution_id")}, department_set_by = 'admin'
+        where c.department_id = $1
+          and exists (select 1 from course_members cm
+                       where cm.course_id = c.id and cm.user_id = $2 and cm.role = 'instructor')`,
+      [departmentId, userId],
+    );
   });
 }
 
 /**
- * Put a course in a department by hand (or in none: `departmentId` null).
- * Super admins: any course. A department's admins: into or out of their own.
+ * Make someone an admin of a department, and audit it (D-057). Super users
+ * only; the department must be in their institution. No row and no audit
+ * entry when they already were one.
+ */
+export async function grantAdmin(db: Db, actor: Actor, departmentId: string, userId: string): Promise<void> {
+  if (!can(actor).superAdmin) throw new NotAllowedError();
+  const added = await db.query<{ name: string }>(
+    `insert into department_members (department_id, user_id, role, added_by)
+     select d.id, u.id, 'admin', $4 from departments d, users u
+      where d.id = $1 and d.institution_id = $3 and u.id = $2 and u.institution_id = $3
+     on conflict do nothing
+     returning (select name from departments where id = $1) as name`,
+    [departmentId, userId, actor.institutionId, actor.userId],
+  );
+  if (added.length) await audit(db, "admin_added", actor.userId, userId, null, { departmentId, department: added[0].name });
+}
+
+/** Stop someone being an admin of a department, and audit it. Super users only. */
+export async function revokeAdmin(db: Db, actor: Actor, departmentId: string, userId: string): Promise<void> {
+  if (!can(actor).superAdmin) throw new NotAllowedError();
+  const removed = await db.query<{ name: string }>(
+    `delete from department_members m using departments d
+      where m.department_id = d.id and d.institution_id = $3 and m.department_id = $1 and m.user_id = $2 and m.role = 'admin'
+     returning d.name`,
+    [departmentId, userId, actor.institutionId],
+  );
+  if (removed.length) await audit(db, "admin_removed", actor.userId, userId, null, { departmentId, department: removed[0].name });
+}
+
+/**
+ * Put a course in a department by hand, or out of one (`departmentId` null:
+ * into the DALAA department). Super admins: any course. A department's
+ * admins: into or out of their own.
  */
 export async function setCourseDepartment(db: Db, actor: Actor, courseId: string, departmentId: string | null): Promise<void> {
   const access = can(actor);
@@ -245,7 +308,10 @@ export async function setCourseDepartment(db: Db, actor: Actor, courseId: string
     access.superAdmin ||
     ((departmentId === null || access.manageDepartment(departmentId)) && (leaving === null || access.manageDepartment(leaving)));
   if (!allowed) throw new NotAllowedError();
-  await db.query("update courses set department_id = $2, department_set_by = 'admin' where id = $1", [courseId, departmentId]);
+  await db.query(
+    `update courses c set department_id = coalesce($2, ${dalaDepartment("c.institution_id")}), department_set_by = 'admin' where c.id = $1`,
+    [courseId, departmentId],
+  );
 }
 
 /**
@@ -271,7 +337,7 @@ async function reresolveCourses(db: Db, institutionId: string): Promise<void> {
 /**
  * The automatic rule as one statement, for one course or a whole
  * institution: the department of the course's Canvas sub-account, else of
- * its teachers (the creator first). Courses a person placed by hand are
+ * its teachers (the creator first), else the DALAA department. Courses a person placed by hand are
  * skipped, and only rows whose answer changed are written.
  */
 async function resolve(db: Db, by: "id" | "institution_id", value: string): Promise<void> {
@@ -288,7 +354,8 @@ async function resolve(db: Db, by: "id" | "institution_id", value: string): Prom
                      join department_members dm on dm.user_id = cm.user_id and dm.role = 'teacher'
                     where cm.course_id = c2.id and cm.role = 'instructor' and cm.status = 'active'
                     order by (cm.user_id = c2.created_by) desc, dm.added_at
-                    limit 1)
+                    limit 1),
+                  ${dalaDepartment("c2.institution_id")}
                 ) as department_id
            from courses c2
           where c2.${by} = $1
@@ -362,12 +429,6 @@ async function coursesWhere(db: Db, where: { text: string; values: unknown[] }):
     byHand: c.set_by === "admin",
     budget: budgets.get(c.id)!,
   }));
-}
-
-/** Courses in no department, for super admins (they set these courses' budgets, D-056). */
-export async function coursesWithoutDepartment(db: Db, actor: Actor): Promise<DepartmentCourse[]> {
-  if (!can(actor).superAdmin) return [];
-  return coursesWhere(db, { text: "c.institution_id = $1 and c.department_id is null", values: [actor.institutionId] });
 }
 
 /** One department with its people and courses, or null if this person can't manage it. */

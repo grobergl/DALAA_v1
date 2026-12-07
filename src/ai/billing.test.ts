@@ -3,7 +3,7 @@ import { MockLanguageModelV4 } from "ai/test";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { testDb } from "@/test/db";
 import type { Db } from "@/db/types";
-import { aiAccount, balance, NEW_ACCOUNT, payerFor, purposeLabel, spendBetween, warnings, weekWindow } from "./billing";
+import { aiAccount, NEW_ACCOUNT, payerFor, purposeLabel, spendBetween, weekWindow } from "./billing";
 import { generateReply } from "./call";
 
 const usage = {
@@ -84,27 +84,10 @@ describe("who pays and how much is left", () => {
     expect(row).toEqual({ payer_id: null, billed_to: null });
   });
 
-  it("balance is grants minus known costs; an unknown cost is counted, not taken as free", async () => {
-    await db.query("insert into credit_grants (user_id, amount_usd, reason) values ($1, 10, 'pilot'), ($1, -1.5, 'correction')", [prof]);
-    await call("0.25");
-    await call("0.5");
-    await call(undefined);
-    const b = await balance(db, prof);
-    expect(b.granted).toBeCloseTo(8.5);
-    expect(b.spent).toBeCloseTo(0.75);
-    expect(b.usd).toBeCloseTo(7.75);
-    expect(b.unknownCostCalls).toBe(1);
-  });
-
-  it("starts at zero with no grants and no calls", async () => {
-    expect(await balance(db, prof)).toEqual({ usd: 0, granted: 0, spent: 0, unknownCostCalls: 0 });
-  });
-
-  it("an own-key call isn't taken from DALAA credit, but counts toward the week's spend", async () => {
+  it("an own-key call counts toward the week's spend", async () => {
     await call("0.2");
     await db.query("update ai_calls set billed_to = 'own_key'");
     await call("0.3");
-    expect((await balance(db, prof)).spent).toBeCloseTo(0.3);
     const { start, end } = weekWindow(new Date());
     expect(await spendBetween(db, prof, start, end)).toBeCloseTo(0.5);
   });
@@ -137,34 +120,6 @@ describe("weekWindow", () => {
     const { start, end } = weekWindow(new Date("2027-03-10T12:00:00Z"));
     expect(start.toISOString()).toBe("2027-03-08T07:00:00.000Z");
     expect(end.toISOString()).toBe("2027-03-15T06:00:00.000Z");
-  });
-});
-
-describe("warnings", () => {
-  const credit = (usd: number) => ({ usd, granted: 0, spent: 0, unknownCostCalls: 0 });
-  const acct = NEW_ACCOUNT("u");
-
-  it("warns a DALAA-credit teacher who's low, and louder when in debt", () => {
-    expect(warnings(acct, credit(5), 0)).toEqual([]);
-    expect(warnings(acct, credit(1.99), 0)).toEqual(["low"]);
-    expect(warnings(acct, credit(-0.01), 0)).toEqual(["negative"]);
-  });
-
-  it("doesn't call a teacher on their own key low on DALAA credit, only in debt", () => {
-    const own = { ...acct, billing: "own_key" as const, keyStatus: "ok" as const };
-    expect(warnings(own, credit(0), 0)).toEqual([]);
-    expect(warnings({ ...own, keyStatus: "failed" }, credit(-1), 0)).toEqual(["key-failed", "negative"]);
-  });
-
-  it("warns at the cap's warning share, then at the cap", () => {
-    const capped = { ...acct, weeklyCapUsd: 10, warnPct: 80 };
-    expect(warnings(capped, credit(50), 7.99)).toEqual([]);
-    expect(warnings(capped, credit(50), 8)).toEqual(["cap-warn"]);
-    expect(warnings(capped, credit(50), 10)).toEqual(["cap-over"]);
-  });
-
-  it("puts a pause first", () => {
-    expect(warnings({ ...acct, pausedAt: new Date(), pauseReason: "x" }, credit(1), 0)).toEqual(["paused", "low"]);
   });
 });
 

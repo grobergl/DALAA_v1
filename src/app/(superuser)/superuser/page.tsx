@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { weekWindow } from "@/ai/billing";
 import { gatewayCredits } from "@/ai/gateway-credits";
+import { latencyByModel, latencyLabel } from "@/ai/logs";
 import { lastDays, PERIODS, periodWindow, readPeriod, runsOutOn, spendSummary, usd, type SpendFilter } from "@/ai/usage";
 import { dailyAlertUsd, listTeachers } from "@/admin/accounts";
 import { LocalTime } from "@/components/local-time";
@@ -39,8 +40,9 @@ export default async function SuperuserOverviewPage({ searchParams }: PageProps<
   const filter: SpendFilter = { billedTo: "dalaa", departmentId, payerId };
   const recent = lastDays(RECENT_DAYS, now);
 
-  const [day, summary, recentSpend, alert, teachers, departments, credits, feedback] = await Promise.all([
-    spendSummary(db(), { billedTo: "dalaa" }, new Date(now.getTime() - 86_400_000), now),
+  const dayAgo = new Date(now.getTime() - 86_400_000);
+  const [day, summary, recentSpend, alert, teachers, departments, credits, feedback, latency] = await Promise.all([
+    spendSummary(db(), { billedTo: "dalaa" }, dayAgo, now),
     spendSummary(db(), filter, window.from, window.to),
     spendSummary(db(), { billedTo: "dalaa" }, recent.from, recent.to),
     dailyAlertUsd(db()),
@@ -48,6 +50,7 @@ export default async function SuperuserOverviewPage({ searchParams }: PageProps<
     listDepartments(db(), actor),
     gatewayCredits(),
     listReports(db(), actor),
+    latencyByModel(db(), dayAgo, now),
   ]);
   const over = alert !== null && day.usd > alert;
   const openFeedback = feedback.filter((r) => r.status === "open").length;
@@ -74,7 +77,7 @@ export default async function SuperuserOverviewPage({ searchParams }: PageProps<
       {over && (
         <p role="alert" className="rounded-panel border border-danger bg-danger-soft px-4 py-3 font-bold text-danger">
           DALAA has paid {usd(day.usd)} in the last 24 hours, over the alert at {usd(alert)}.{" "}
-          <Link href="/admin/departments" className="underline">See who</Link>
+          <Link href="/admin/all" className="underline">See who</Link>
         </p>
       )}
 
@@ -186,6 +189,37 @@ export default async function SuperuserOverviewPage({ searchParams }: PageProps<
                       <td className="py-2 pr-3 text-right tabular-nums">{f.server}</td>
                       <td className="py-2 pr-3 text-right tabular-nums">{f.timeout}</td>
                       <td className="py-2 text-right tabular-nums">{f.other}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Panel>
+        <Panel
+          title="How long calls took, last 24 hours"
+          note="Answered calls only, every department and key. Median: half took less. 95th percentile: 1 in 20 took longer."
+        >
+          {latency.length === 0 ? (
+            <p className="text-muted">No answered calls with a recorded time in the last 24 hours.</p>
+          ) : (
+            <div className="relative overflow-x-auto">
+              <table className="w-full min-w-[18rem] text-left text-sm">
+                <thead className="border-b border-border text-xs tracking-wide text-muted uppercase">
+                  <tr>
+                    <th className="py-2 pr-3 font-bold">Model</th>
+                    <th className="py-2 pr-3 text-right font-bold">Calls</th>
+                    <th className="py-2 pr-3 text-right font-bold">Median</th>
+                    <th className="py-2 text-right font-bold">95th percentile</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {latency.map((l) => (
+                    <tr key={l.model} className="border-b border-border last:border-0">
+                      <td className="py-2 pr-3" translate="no">{l.model}</td>
+                      <td className="py-2 pr-3 text-right tabular-nums">{l.calls}</td>
+                      <td className="py-2 pr-3 text-right tabular-nums">{latencyLabel(l.medianMs)}</td>
+                      <td className="py-2 text-right tabular-nums">{latencyLabel(l.p95Ms)}</td>
                     </tr>
                   ))}
                 </tbody>

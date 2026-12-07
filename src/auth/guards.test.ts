@@ -101,9 +101,16 @@ describe("the portals' guards (D-057)", () => {
     expect(unguarded(dir, "requireSuperUser()")).toEqual([]);
   });
 
+  it("All departments in the admin portal calls requireSuperUser() first", () => {
+    const dir = join(APP, "(admin)", "admin", "all");
+    expect(serverEntryFiles(dir).length).toBeGreaterThan(0);
+    expect(unguarded(dir, "requireSuperUser()")).toEqual([]);
+  });
+
   it("every page, route and action of a department's admin pages calls requireDepartmentAdmin( first", () => {
-    // Empty until the admin portal moves under /admin/d/[departmentId]; covers each file from then on.
-    expect(unguarded(join(APP, "(admin)", "admin", "d"), "requireDepartmentAdmin(")).toEqual([]);
+    const dir = join(APP, "(admin)", "admin", "d");
+    expect(serverEntryFiles(dir).length).toBeGreaterThan(6);
+    expect(unguarded(dir, "requireDepartmentAdmin(")).toEqual([]);
   });
 });
 

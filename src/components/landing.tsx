@@ -220,8 +220,8 @@ export function Landing() {
               keep in sync.
             </p>
             <p className="max-w-[46ch] text-muted">
-              <strong className="font-medium text-text">AI costs, your way.</strong> Use DALAA credits, or connect your
-              own OpenRouter key and choose the models. Set a weekly limit and a daily message limit per student.
+              <strong className="font-medium text-text">AI costs in plain view.</strong> Each course shows what its AI has
+              used against its department&apos;s budget, and you set a daily message limit per student.
             </p>
           </div>
           <ol className="flex min-w-0 flex-col gap-6">
