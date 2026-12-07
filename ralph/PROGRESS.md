@@ -152,3 +152,10 @@ Running log for `ralph/PLAN.md` (admin and superuser portals overhaul, D-057,
 - `docs/ROADMAP.md`: a "Two portals outside Canvas" line under Done, the AI & prompt mgmt row rewritten (no more credits or weekly limits), date line updated. `CLAUDE.md`'s outside-Canvas line names `/admin` and `/superuser`; `README.md` says what `staff add --admin` makes and what each portal is. `AGENTS.md` has nothing about `/admin` (only the Next.js block), so it's unchanged.
 - Docs only. Lint, typecheck, full suite green (129 files, 914 tests).
 - Nathan: `CLAUDE.md`'s Canvas section still says "a password signs in only an allowlisted admin"; left as is since department admins' sign-in wasn't part of this task.
+
+## 2026-12-07 16:59 UTC · T14 CHECKPOINT B (final) · blocked (needs Nathan)
+- Lint, typecheck, full suite green (129 files, 914 tests); branch pushed and merges cleanly with `main` (nothing new there).
+- Opened PR #236 "Admin and superuser portals, part 2 …" (https://github.com/nmccaul/DALAA_v1/pull/236). **No auto-merge, no `migrate-prod.sh`**, as T14 says. The task's stricter rule wins over CLAUDE.md's standing authorization here.
+- The body lists the five migrations in order. `20261207073854_department_kinds.sql` **moves data** (courses with no department go into the DALAA department), so it's not purely additive; the other four are additive.
+- Nathan: review #236, run `scripts/migrate-prod.sh`, then merge. Also still open: T05's local checksum fix and the browser check of the departments list, and Open admin portal from inside real Canvas.
+- Wrote `DONE` to `ralph/STATUS`.
