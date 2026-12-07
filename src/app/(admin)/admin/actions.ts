@@ -1,35 +1,40 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { requireActor } from "@/auth/current";
-import { grantCredit, setOwnKeyAllowed, setPaused } from "@/admin/accounts";
 import { db } from "@/db/client";
+import { createDepartment, updateDepartment } from "@/departments/departments";
+import { removeSampleData } from "@/departments/samples";
 import { back } from "@/components/portal-back";
 
-export async function grantCreditAction(form: FormData): Promise<void> {
+const text = (form: FormData, key: string) => String(form.get(key) ?? "").trim();
+const page = (id: string) => `/admin/d/${id}`;
+
+export async function createDepartmentAction(form: FormData): Promise<void> {
   const actor = await requireActor();
-  const userId = String(form.get("userId"));
-  const amount = Number(String(form.get("amount") ?? "").replace(/[$,\s]/g, ""));
-  const reason = String(form.get("reason") ?? "");
-  await back(`/admin/teachers/${userId}`, () => grantCredit(db(), actor, userId, amount, reason), amount < 0 ? "Credit taken back." : "Credit added.");
+  let id: string;
+  try {
+    id = await createDepartment(db(), actor, { name: text(form, "name"), canvasAccountId: text(form, "canvasAccountId") || null });
+  } catch (error) {
+    redirect(`/admin/all?error=${encodeURIComponent(error instanceof Error ? error.message : "That didn't work")}`);
+  }
+  revalidatePath("/admin", "layout");
+  redirect(`${page(id)}?done=${encodeURIComponent("Department added.")}`);
 }
 
-export async function pauseAction(form: FormData): Promise<void> {
+export async function updateDepartmentAction(form: FormData): Promise<void> {
   const actor = await requireActor();
-  const userId = String(form.get("userId"));
-  const resume = form.get("resume") === "1";
-  const reason = resume ? null : String(form.get("reason") ?? "");
-  await back(`/admin/teachers/${userId}`, () => setPaused(db(), actor, userId, reason), resume ? "AI is on again." : "AI is paused.");
-}
-
-
-export async function ownKeyAction(form: FormData): Promise<void> {
-  const actor = await requireActor();
-  const userId = String(form.get("userId"));
-  const allowed = form.get("allowed") === "1";
-  const backTo = form.get("from") === "list" ? "/admin/departments" : `/admin/teachers/${userId}`;
+  const id = text(form, "departmentId");
   await back(
-    backTo,
-    () => setOwnKeyAllowed(db(), actor, userId, allowed),
-    allowed ? "Their own OpenRouter key is allowed." : "Their own OpenRouter key is off; their courses use DALAA's models.",
+    page(id),
+    () => updateDepartment(db(), actor, id, { name: text(form, "name"), canvasAccountId: text(form, "canvasAccountId") || null }),
+    "Saved.",
   );
+}
+
+/** "Remove the sample departments": every sample row, never a real one (samples.ts). */
+export async function removeSamplesAction(): Promise<void> {
+  const actor = await requireActor();
+  await back("/admin/all", () => removeSampleData(db(), actor), "Sample departments removed.");
 }

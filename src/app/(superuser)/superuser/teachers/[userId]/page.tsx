@@ -10,7 +10,7 @@ import { Button, inputStyles, PageHeader } from "@/components/ui";
 import { db } from "@/db/client";
 import { Panel, StatTile } from "@/results/insights-charts";
 import { ViewAsButton } from "@/components/view-as-button";
-import { grantCreditAction, ownKeyAction, pauseAction } from "../../actions";
+import { grantCreditAction, ownKeyAction, pauseAction } from "../actions";
 import { requireSuperUser } from "@/auth/guards";
 
 export const metadata: Metadata = { title: "Teacher" };
@@ -18,7 +18,7 @@ export const metadata: Metadata = { title: "Teacher" };
 const DAYS = 30;
 
 /** One teacher: how they pay, credit and its history, pause, their courses and spend. */
-export default async function AdminTeacherPage({ params, searchParams }: PageProps<"/admin/teachers/[userId]">) {
+export default async function AdminTeacherPage({ params, searchParams }: PageProps<"/superuser/teachers/[userId]">) {
   const actor = await requireSuperUser();
   const { userId } = await params;
   const sp = await searchParams;
@@ -37,7 +37,7 @@ export default async function AdminTeacherPage({ params, searchParams }: PagePro
   return (
     <>
       <p className="text-sm">
-        <Link href="/admin/departments" className="text-accent-text hover:underline">← Departments</Link>
+        <Link href="/admin/all" className="text-accent-text hover:underline">← All departments</Link>
       </p>
       <PageHeader
         title={teacher.name}
@@ -48,7 +48,7 @@ export default async function AdminTeacherPage({ params, searchParams }: PagePro
             {teacher.departments.length ? teacher.departments.join(", ") : "No department"}
           </span>
         }
-        action={<ViewAsButton subjectId={userId} door="teachers" returnTo={`/admin/teachers/${userId}`} />}
+        action={<ViewAsButton subjectId={userId} door="teachers" returnTo={`/superuser/teachers/${userId}`} />}
       />
       {typeof sp.done === "string" && <p role="status" className="rounded-panel bg-accent-soft px-4 py-2">{sp.done}</p>}
       {typeof sp.error === "string" && <p role="alert" className="rounded-panel bg-danger-soft px-4 py-2 text-danger">{sp.error}</p>}

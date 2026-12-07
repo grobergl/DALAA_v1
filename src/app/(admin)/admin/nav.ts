@@ -1,30 +1,32 @@
 import type { PortalGroup } from "@/components/portal-nav";
 
 /**
- * The admin portal's sidebar. Super admins see every page; a department's
- * admins see only their department(s). Which links show is never the
- * protection: each page checks on the server (src/auth/guards.ts). The
- * DALAA-wide Overview, Logs, Models, Feedback, People and Settings are in
- * the superuser portal (D-057).
+ * The admin portal's own sidebar links (D-057), above or instead of a
+ * department's pages. Super users get All departments; an admin of several
+ * departments gets the list of theirs; an admin of one needs neither (the
+ * switcher names it). Which links show is never the protection: each page
+ * checks on the server (src/auth/guards.ts).
  */
 export function adminNav({ superAdmin, departmentCount }: { superAdmin: boolean; departmentCount: number }): PortalGroup[] {
-  if (!superAdmin) {
-    return [
-      {
-        label: "Admin",
-        links: [{ href: "/admin/departments", label: departmentCount > 1 ? "Departments" : "Department", icon: "departments" }],
-      },
-    ];
+  if (superAdmin) {
+    // A teacher's own page (credit, pause) is the superuser portal's, at /superuser/teachers.
+    return [{ label: "DALAA", links: [{ href: "/admin/all", label: "All departments", icon: "departments" }] }];
   }
-  return [
-    {
-      label: "DALAA",
-      links: [
-        // Courses and teachers are inside their departments (D-056); a teacher's own page is under /admin/teachers.
-        { href: "/admin/departments", label: "Departments", icon: "departments", also: ["/admin/teachers", "/admin/courses"] },
-      ],
-    },
-  ];
+  if (departmentCount > 1) {
+    return [{ label: "Admin", links: [{ href: "/admin", label: "Your departments", icon: "departments", exact: true }] }];
+  }
+  return [];
+}
+
+/**
+ * Where `/admin` goes (D-057): a super user to All departments, the admin of
+ * one department straight to it. Null for an admin of several, who gets a
+ * short list of theirs there.
+ */
+export function adminHome({ superAdmin, departmentIds }: { superAdmin: boolean; departmentIds: readonly string[] }): string | null {
+  if (superAdmin) return "/admin/all";
+  if (departmentIds.length === 1) return `/admin/d/${encodeURIComponent(departmentIds[0])}`;
+  return null;
 }
 
 /** One department's pages (D-057), shown in the sidebar while you're in it. */

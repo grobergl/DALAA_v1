@@ -50,12 +50,13 @@ export function PortalShell({
         Skip to content
       </a>
       <header className="sticky top-0 z-10 border-b border-border-strong bg-surface">
-        <div className="flex h-14 items-center gap-3 px-4">
+        {/* On a phone the switcher takes its own row under the logo and links; there's no room beside them. */}
+        <div className="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5 sm:flex-nowrap">
           <Link href={home} aria-label={`${title} home`} className="shrink-0">
             <Logo height={24} />
           </Link>
-          <span className="truncate text-sm text-muted">{title}</span>
-          {switcher}
+          <span className="hidden truncate text-sm text-muted sm:block">{title}</span>
+          {switcher && <div className="order-last flex w-full min-w-0 sm:order-none sm:w-auto">{switcher}</div>}
           <div className="ml-auto flex items-center gap-3 text-sm">
             {topLinks}
             <span className="hidden max-w-48 truncate text-muted sm:block" title={actor.displayName}>

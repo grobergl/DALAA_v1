@@ -22,6 +22,14 @@ const nextConfig: NextConfig = {
       { source: "/admin/models", destination: "/superuser/models", permanent: true },
       { source: "/admin/usage.csv", destination: "/superuser/logs/usage.csv", permanent: true },
       { source: "/settings/feedback/:rest*", destination: "/superuser/feedback/:rest*", permanent: true },
+      // The admin portal is by department since 2026-12-07 (D-057): /admin sends each person
+      // to theirs (a super user to All departments, keeping a search). A teacher's own page
+      // (credit, pause) is the superuser portal's.
+      { source: "/admin/departments", destination: "/admin", permanent: true },
+      { source: "/admin/departments/:departmentId/:rest*", destination: "/admin/d/:departmentId/:rest*", permanent: true },
+      { source: "/admin/courses", destination: "/admin", permanent: true },
+      { source: "/admin/teachers", destination: "/admin", permanent: true },
+      { source: "/admin/teachers/:userId", destination: "/superuser/teachers/:userId", permanent: true },
     ];
   },
 };

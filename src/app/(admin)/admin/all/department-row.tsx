@@ -4,7 +4,7 @@ import { readableLoginId } from "@/auth/readable-id";
 import { ViewAsButton } from "@/components/view-as-button";
 import type { Department, DepartmentCourse, Member } from "@/departments/departments";
 import { isSampleLogin } from "@/departments/samples";
-import { BudgetBar } from "./budget-bar";
+import { BudgetBar } from "../budget-bar";
 
 /** "Sample" beside a sample department or person (samples.ts). */
 export function SampleChip() {
@@ -45,7 +45,7 @@ export function CourseList({
                   c.teacherList.map((t, i) => (
                     <span key={t.userId}>
                       {i > 0 && ", "}
-                      <Link href={`/admin/teachers/${t.userId}`} className="text-accent-text hover:underline">
+                      <Link href={`/superuser/teachers/${t.userId}`} className="text-accent-text hover:underline">
                         {t.name}
                       </Link>
                     </span>
@@ -135,7 +135,7 @@ export function DepartmentRow({
                     )}
                     {isSampleLogin(a.loginId) && <SampleChip />}
                   </span>
-                  {superAdmin && a.userId !== actorId && <ViewAsButton subjectId={a.userId} door="department" returnTo="/admin/departments" />}
+                  {superAdmin && a.userId !== actorId && <ViewAsButton subjectId={a.userId} door="department" returnTo="/admin/all" />}
                 </li>
               ))}
             </ul>

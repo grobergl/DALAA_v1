@@ -8,8 +8,8 @@ import { db } from "@/db/client";
 import { usd } from "@/ai/usage";
 import { departmentBudgets } from "@/departments/budget";
 import { Panel, StatTile } from "@/results/insights-charts";
-import { updateDepartmentAction } from "../../departments/actions";
-import { BudgetBar } from "../../departments/budget-bar";
+import { updateDepartmentAction } from "../../actions";
+import { BudgetBar } from "../../budget-bar";
 import { departmentFor } from "./panels";
 
 export const metadata: Metadata = { title: "Department overview" };

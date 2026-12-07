@@ -2,30 +2,31 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { listModels } from "@/ai/model-list";
 import { can } from "@/auth/access";
-import { requireActor } from "@/auth/current";
+import { requireSuperUser } from "@/auth/guards";
 import { Button, EmptyState, inputStyles, PageHeader } from "@/components/ui";
 import { db } from "@/db/client";
 import { getDepartment, listDepartments, type DepartmentCourse } from "@/departments/departments";
 import { sampleCounts } from "@/departments/samples";
 import { Panel } from "@/results/insights-charts";
 import { Notices } from "@/components/portal-notices";
-import { createDepartmentAction, removeSamplesAction } from "./actions";
+import { createDepartmentAction, removeSamplesAction } from "../actions";
 import { DepartmentRow } from "./department-row";
 
-export const metadata: Metadata = { title: "Departments" };
+export const metadata: Metadata = { title: "All departments" };
 
 const has = (q: string, ...texts: string[]) => texts.some((t) => t.toLowerCase().includes(q));
 const courseMatches = (q: string, c: DepartmentCourse) => has(q, c.title, c.code, c.term, c.teachers);
 
 /**
- * Departments (D-053, D-056; Nathan 2026-12-04). Each department opens to
- * show its admins and its courses with their teachers, and its budget bar.
- * A department's admins set its budget and models on its page ("Manage").
- * Every course is in one (D-057): courses no other department takes are in
- * the DALAA department, run by the DALAA team.
+ * All departments (D-053, D-056, D-057): the super users' view of the admin
+ * portal. Each department opens to show its admins and its courses with
+ * their teachers, and its budget bar; "Manage" goes to its own pages. Every
+ * course is in one: courses no other department takes are in the DALAA
+ * department, run by the DALAA team. A department's admins never see this
+ * list; they start on their own department (`/admin`).
  */
-export default async function DepartmentsPage({ searchParams }: PageProps<"/admin/departments">) {
-  const actor = await requireActor();
+export default async function AllDepartmentsPage({ searchParams }: PageProps<"/admin/all">) {
+  const actor = await requireSuperUser();
   const access = can(actor);
   const sp = await searchParams;
   const q = String(sp.q ?? "").trim().toLowerCase();
@@ -51,12 +52,8 @@ export default async function DepartmentsPage({ searchParams }: PageProps<"/admi
   return (
     <>
       <PageHeader
-        title={access.superAdmin ? "Departments" : shown.length === 1 ? "Your department" : "Your departments"}
-        description={
-          access.superAdmin
-            ? "Each department sets its own AI budget and models. Open one to see its admins, courses and teachers. Courses no other department takes are in the DALAA department, which the DALAA team runs."
-            : "Set your department's AI budget and models on Manage. Open it to see its courses and teachers."
-        }
+        title="All departments"
+        description="Each department sets its own AI budget and models. Open one to see its admins, courses and teachers. Courses no other department takes are in the DALAA department, which the DALAA team runs."
       />
       <Notices sp={sp} />
 
@@ -65,7 +62,7 @@ export default async function DepartmentsPage({ searchParams }: PageProps<"/admi
         <input id="q" name="q" defaultValue={q} placeholder="Find a department, course or teacher" className={`${inputStyles} min-w-0 flex-1`} />
         <Button variant="secondary">Find</Button>
         {q && (
-          <Link href="/admin/departments" className="pb-2 text-sm whitespace-nowrap text-accent-text hover:underline">
+          <Link href="/admin/all" className="pb-2 text-sm whitespace-nowrap text-accent-text hover:underline">
             Show all
           </Link>
         )}
@@ -73,7 +70,7 @@ export default async function DepartmentsPage({ searchParams }: PageProps<"/admi
 
       {departments.length === 0 ? (
         <EmptyState title="No departments yet">
-          {access.superAdmin ? "Add one below." : "You aren't an admin of any department yet. Ask the DALAA team."}
+          Add one below.
         </EmptyState>
       ) : shown.length === 0 ? (
         <EmptyState title="Nothing matches that">Try part of a department, course, or teacher&apos;s name.</EmptyState>

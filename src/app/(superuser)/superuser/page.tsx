@@ -74,7 +74,7 @@ export default async function SuperuserOverviewPage({ searchParams }: PageProps<
       {over && (
         <p role="alert" className="rounded-panel border border-danger bg-danger-soft px-4 py-3 font-bold text-danger">
           DALAA has paid {usd(day.usd)} in the last 24 hours, over the alert at {usd(alert)}.{" "}
-          <Link href="/admin/departments" className="underline">See who</Link>
+          <Link href="/admin/all" className="underline">See who</Link>
         </p>
       )}
 
