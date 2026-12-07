@@ -124,9 +124,9 @@ Detailed design: `docs/CANVAS.md`. Non-negotiables:
   A launch, sync or signup whose email matches an existing user links to it
   (D-024).
 - **The LTI launch says who people are; Canvas's role decides teacher or
-  student per course.** Outside Canvas, a password signs in only an
-  allowlisted admin (`src/auth/password.ts`), and `admit()` (the dev
-  stand-in) never creates a student.
+  student per course.** Outside Canvas, a password signs in only a
+  super user or a department admin (`src/auth/password.ts`), and `admit()`
+  (the dev stand-in) never creates a student.
 - **Roster sync adds and flags; it never deletes.**
 - **Grades post on an explicit push, never automatically** (AGS). An unconfirmed push
   is never recorded as sent. A grade edited in Canvas is a category to report,

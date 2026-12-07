@@ -74,12 +74,10 @@ describe("the admin dashboard's data", () => {
     expect(await teacherForAdmin(db, teacher, teacher.userId)).toBeNull();
   });
 
-  it("lists the teacher with their balance, week's spend and courses", async () => {
-    await db.query("insert into credit_grants (user_id, amount_usd, reason) values ($1, 2, 'pilot')", [teacher.userId]);
+  it("lists the teacher with their week's spend and courses", async () => {
     await call();
     const [row] = (await listTeachers(db, admin, weekWindow(new Date()))).filter((t) => t.userId === teacher.userId);
     expect(row).toMatchObject({ name: "prof", billing: "dalaa", paused: false, courses: 1 });
-    expect(row.balanceUsd).toBeCloseTo(1.5);
     expect(row.weekUsd).toBeCloseTo(0.5);
     const [c] = await listCourses(db, admin);
     expect(c).toMatchObject({ title: "Econ", teachers: "prof", payer: "prof", students: 0 });

@@ -1,12 +1,9 @@
 /**
- * Who pays for AI, and how much they've spent (D-049). A teacher pays for all
- * their courses, with DALAA credits or their own OpenRouter key. Running out
- * or passing the weekly cap only warns; a pause, or a department's hard stop
- * on a spent budget, stops calls (`aiBlocked`).
- *
- * The balance is never stored: it is the credit staff granted minus the cost
- * of the calls DALAA paid for. A call whose cost is unknown is counted, never
- * treated as free.
+ * Who pays for AI, and how much they've spent (D-049, D-057). A course's AI
+ * is paid from its department's budget, or by its teacher's own OpenRouter
+ * key where that's allowed. A pause, or a department's hard stop on a spent
+ * budget, stops calls (`aiBlocked`). DALAA credits and the weekly cap are
+ * gone (D-057); their tables stay, for history.
  */
 
 import type { Db } from "@/db/types";
@@ -27,7 +24,6 @@ export type AiAccount = {
   keyError: string | null;
   chatModel: string | null;
   graderModel: string | null;
-  weeklyCapUsd: number | null;
   warnPct: number;
   pausedAt: Date | null;
   pauseReason: string | null;
@@ -44,7 +40,6 @@ export const NEW_ACCOUNT = (userId: string): AiAccount => ({
   keyError: null,
   chatModel: null,
   graderModel: null,
-  weeklyCapUsd: null,
   warnPct: 80,
   pausedAt: null,
   pauseReason: null,
@@ -69,13 +64,12 @@ export async function aiAccount(db: Db, userId: string): Promise<AiAccount> {
     key_error: string | null;
     chat_model: string | null;
     grader_model: string | null;
-    weekly_cap_usd: string | null;
     warn_pct: number;
     paused_at: Date | null;
     pause_reason: string | null;
   }>(
     `select billing, welcomed_at, chose_at, key_last4, key_status, key_error, chat_model, grader_model,
-            weekly_cap_usd::text, warn_pct, paused_at, pause_reason
+            warn_pct, paused_at, pause_reason
      from ai_accounts where user_id = $1`,
     [userId],
   );
@@ -90,33 +84,10 @@ export async function aiAccount(db: Db, userId: string): Promise<AiAccount> {
     keyError: row.key_error,
     chatModel: row.chat_model,
     graderModel: row.grader_model,
-    weeklyCapUsd: row.weekly_cap_usd === null ? null : Number(row.weekly_cap_usd),
     warnPct: row.warn_pct,
     pausedAt: row.paused_at,
     pauseReason: row.pause_reason,
   };
-}
-
-export type Balance = {
-  /** Credit granted minus what DALAA-paid calls with a known cost cost. */
-  usd: number;
-  granted: number;
-  spent: number;
-  /** DALAA-paid calls whose cost the provider didn't report: not in `spent`. */
-  unknownCostCalls: number;
-};
-
-export async function balance(db: Db, userId: string): Promise<Balance> {
-  const [row] = await db.query<{ granted: string; spent: string; unknown: number }>(
-    `select (select coalesce(sum(amount_usd), 0) from credit_grants where user_id = $1)::text as granted,
-            coalesce(sum(cost_usd), 0)::text as spent,
-            (count(*) filter (where cost_usd is null and ok))::int as unknown
-     from ai_calls where payer_id = $1 and billed_to = 'dalaa'`,
-    [userId],
-  );
-  const granted = Number(row.granted);
-  const spent = Number(row.spent);
-  return { usd: granted - spent, granted, spent, unknownCostCalls: row.unknown };
 }
 
 /** The Monday-00:00 offset of `zone` at `at`, in minutes east of UTC. */
@@ -210,15 +181,4 @@ export async function aiBlocked(db: Db, courseId: string, now = new Date()): Pro
   const [department, own] = await Promise.all([departmentBudgets(db, [row.department_id], now), courseBudgets(db, [courseId], now)]);
   const spent = [department.get(row.department_id), own.get(courseId)].some((b) => b?.state === "over");
   return spent ? "budget-spent" : null;
-}
-
-export type CreditGrant = { amountUsd: number; reason: string; at: Date };
-
-/** The credit staff granted this teacher, newest first. */
-export async function creditGrants(db: Db, userId: string): Promise<CreditGrant[]> {
-  const rows = await db.query<{ amount_usd: string; reason: string; created_at: Date }>(
-    "select amount_usd::text, reason, created_at from credit_grants where user_id = $1 order by created_at desc",
-    [userId],
-  );
-  return rows.map((g) => ({ amountUsd: Number(g.amount_usd), reason: g.reason, at: g.created_at }));
 }

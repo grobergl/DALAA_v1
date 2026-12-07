@@ -159,3 +159,8 @@ Running log for `ralph/PLAN.md` (admin and superuser portals overhaul, D-057,
 - The body lists the five migrations in order. `20261207073854_department_kinds.sql` **moves data** (courses with no department go into the DALAA department), so it's not purely additive; the other four are additive.
 - Nathan: review #236, run `scripts/migrate-prod.sh`, then merge. Also still open: T05's local checksum fix and the browser check of the departments list, and Open admin portal from inside real Canvas.
 - Wrote `DONE` to `ralph/STATUS`.
+
+## 2026-12-07 17:30 UTC · T05 and loose ends · done (by hand, outside the loop)
+- T05: the local `schema_migrations` checksum for `20261204140012_course_budgets.sql` was updated to the file's (schema already matched, per the 07:45 entry), and `npm run migrate` applied `department_kinds` locally. Locally: one DALAA department (`kind = 'dala'`), no course without a department. Browser check as natetest of `/admin/all` (which replaced `/admin/departments` in T06) at 1280 and 390: DALAA listed, no "No department" section, no sideways overflow. T05 marked `[x]`.
+- Removed the leftovers T11b flagged: `listTeachers` no longer reads a balance or the weekly cap, `AiAccount` lost `weeklyCapUsd`, and the unused `balance()` and `creditGrants()` are gone from `src/ai/billing.ts`. Tables untouched.
+- `CLAUDE.md`: outside Canvas, a password signs in a super user or a department admin (it said only an allowlisted admin).

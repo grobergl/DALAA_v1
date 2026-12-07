@@ -1,6 +1,6 @@
 /**
- * What DALAA staff see and change in /admin (D-049): every teacher's AI
- * account, credit grants, pauses, every course, and site-wide settings.
+ * What DALAA staff see and change in the superuser portal (D-049, D-057):
+ * every teacher's AI account, pauses, every course, and site-wide settings.
  * Every read is scoped by `everythingForAdmin`; every write refuses a
  * non-admin. Teachers' own pages never come here.
  */
@@ -28,8 +28,6 @@ export type TeacherRow = {
   billing: Billing;
   keyStatus: "ok" | "failed" | null;
   paused: boolean;
-  weeklyCapUsd: number | null;
-  balanceUsd: number;
   weekUsd: number;
   courses: number;
   lastCallAt: Date | null;
@@ -54,9 +52,6 @@ export async function listTeachers(db: Db, actor: Actor, week: { start: Date; en
     billing: Billing | null;
     key_status: "ok" | "failed" | null;
     paused: boolean;
-    weekly_cap_usd: string | null;
-    granted: string;
-    spent: string;
     week: string;
     courses: number;
     last_call: Date | null;
@@ -73,9 +68,6 @@ export async function listTeachers(db: Db, actor: Actor, week: { start: Date; en
               where m.user_id = u.id and m.role = 'teacher') as departments,
             (select count(*) from ai_calls c
               where c.payer_id = u.id and not c.ok and c.created_at > now() - interval '7 days')::int as failures7,
-            a.weekly_cap_usd::text,
-            (select coalesce(sum(amount_usd), 0) from credit_grants g where g.user_id = u.id)::text as granted,
-            (select coalesce(sum(cost_usd), 0) from ai_calls c where c.payer_id = u.id and c.billed_to = 'dalaa')::text as spent,
             (select coalesce(sum(cost_usd), 0) from ai_calls c
               where c.payer_id = u.id and c.created_at >= $${scope.values.length + 1}
                 and c.created_at < $${scope.values.length + 2})::text as week,
@@ -98,8 +90,6 @@ export async function listTeachers(db: Db, actor: Actor, week: { start: Date; en
     billing: r.billing ?? "dalaa",
     keyStatus: r.key_status,
     paused: r.paused,
-    weeklyCapUsd: r.weekly_cap_usd === null ? null : Number(r.weekly_cap_usd),
-    balanceUsd: Number(r.granted) - Number(r.spent),
     weekUsd: Number(r.week),
     courses: r.courses,
     lastCallAt: r.last_call,

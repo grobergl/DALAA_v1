@@ -3,7 +3,7 @@ import { MockLanguageModelV4 } from "ai/test";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { testDb } from "@/test/db";
 import type { Db } from "@/db/types";
-import { aiAccount, balance, NEW_ACCOUNT, payerFor, purposeLabel, spendBetween, weekWindow } from "./billing";
+import { aiAccount, NEW_ACCOUNT, payerFor, purposeLabel, spendBetween, weekWindow } from "./billing";
 import { generateReply } from "./call";
 
 const usage = {
@@ -84,27 +84,10 @@ describe("who pays and how much is left", () => {
     expect(row).toEqual({ payer_id: null, billed_to: null });
   });
 
-  it("balance is grants minus known costs; an unknown cost is counted, not taken as free", async () => {
-    await db.query("insert into credit_grants (user_id, amount_usd, reason) values ($1, 10, 'pilot'), ($1, -1.5, 'correction')", [prof]);
-    await call("0.25");
-    await call("0.5");
-    await call(undefined);
-    const b = await balance(db, prof);
-    expect(b.granted).toBeCloseTo(8.5);
-    expect(b.spent).toBeCloseTo(0.75);
-    expect(b.usd).toBeCloseTo(7.75);
-    expect(b.unknownCostCalls).toBe(1);
-  });
-
-  it("starts at zero with no grants and no calls", async () => {
-    expect(await balance(db, prof)).toEqual({ usd: 0, granted: 0, spent: 0, unknownCostCalls: 0 });
-  });
-
-  it("an own-key call isn't taken from DALAA credit, but counts toward the week's spend", async () => {
+  it("an own-key call counts toward the week's spend", async () => {
     await call("0.2");
     await db.query("update ai_calls set billed_to = 'own_key'");
     await call("0.3");
-    expect((await balance(db, prof)).spent).toBeCloseTo(0.3);
     const { start, end } = weekWindow(new Date());
     expect(await spendBetween(db, prof, start, end)).toBeCloseTo(0.5);
   });
