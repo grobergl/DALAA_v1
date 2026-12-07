@@ -10,7 +10,7 @@
  * (src/auth/access.ts); these only turn "no" into a 404.
  */
 
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import type { Actor } from "@/db/scope";
 import { can } from "./access";
 import { requireActor } from "./current";
@@ -33,12 +33,5 @@ export async function requireAdminPortal(): Promise<Actor> {
 export async function requireDepartmentAdmin(departmentId: string): Promise<Actor> {
   const actor = await requireActor();
   if (!can(actor).manageDepartment(departmentId)) notFound();
-  return actor;
-}
-
-/** /admin itself: a super user's home; a department admin's is their department. */
-export async function superUserOrDepartment(): Promise<Actor> {
-  const actor = await requireAdminPortal();
-  if (!can(actor).superAdmin) redirect("/admin/departments");
   return actor;
 }

@@ -20,6 +20,7 @@ const nextConfig: NextConfig = {
       { source: "/admin/team", destination: "/superuser/people", permanent: true },
       { source: "/admin/settings", destination: "/superuser/settings", permanent: true },
       { source: "/admin/models", destination: "/superuser/models", permanent: true },
+      { source: "/admin/usage.csv", destination: "/superuser/logs/usage.csv", permanent: true },
       { source: "/settings/feedback/:rest*", destination: "/superuser/feedback/:rest*", permanent: true },
     ];
   },
