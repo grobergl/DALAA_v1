@@ -5,10 +5,18 @@ import { requireSuperUser } from "@/auth/guards";
 import { Notices } from "@/components/portal-notices";
 import { Button, EmptyState, inputStyles, PageHeader } from "@/components/ui";
 import { db } from "@/db/client";
-import { departmentControls, type DepartmentControls } from "@/departments/controls";
+import { coursesByDepartment, departmentControls, type DepartmentControls, type MovableCourse } from "@/departments/controls";
 import { listDepartments, type Department } from "@/departments/departments";
 import { Panel } from "@/results/insights-charts";
-import { createDepartmentAction, pauseAction, setOwnKeyAction, unpauseAction, updateDepartmentAction } from "./actions";
+import {
+  createDepartmentAction,
+  makeSelfGoverningAction,
+  moveCoursesAction,
+  pauseAction,
+  setOwnKeyAction,
+  unpauseAction,
+  updateDepartmentAction,
+} from "./actions";
 
 export const metadata: Metadata = { title: "Departments" };
 
@@ -23,14 +31,19 @@ function Chip({ tone = "plain", children }: { tone?: "plain" | "warn"; children:
 /**
  * Departments (D-057): the DALAA team creates them and sets what only it
  * may: name, Canvas sub-account, whether teachers may use their own AI key,
- * and the emergency pause. Budgets and models are the department's admins'
+ * the emergency pause, which department each course is in, and making a
+ * teacher self-governing. Budgets and models are the department's admins'
  * (the admin portal); who those admins are is on People. Every change here
  * is audited.
  */
 export default async function DepartmentsPage({ searchParams }: PageProps<"/superuser/departments">) {
   const actor = await requireSuperUser();
   const sp = await searchParams;
-  const [departments, controls] = await Promise.all([listDepartments(db(), actor), departmentControls(db(), actor)]);
+  const [departments, controls, courses] = await Promise.all([
+    listDepartments(db(), actor),
+    departmentControls(db(), actor),
+    coursesByDepartment(db(), actor),
+  ]);
   const open = typeof sp.open === "string" ? sp.open : null;
   // The DALAA department first, then by name (listDepartments sorts by name).
   const sorted = [...departments].sort((a, b) => Number(b.kind === "dala") - Number(a.kind === "dala"));
@@ -48,7 +61,13 @@ export default async function DepartmentsPage({ searchParams }: PageProps<"/supe
         <ul className="flex flex-col gap-3">
           {sorted.map((d) => (
             <li key={d.id}>
-              <DepartmentControlsRow department={d} controls={controls.get(d.id)!} open={open === d.id} />
+              <DepartmentControlsRow
+                department={d}
+                controls={controls.get(d.id)!}
+                courses={courses.get(d.id) ?? []}
+                others={sorted.filter((o) => o.id !== d.id)}
+                open={open === d.id}
+              />
             </li>
           ))}
         </ul>
@@ -66,11 +85,35 @@ export default async function DepartmentsPage({ searchParams }: PageProps<"/supe
           <Button>Add department</Button>
         </form>
       </Panel>
+      <Panel
+        title="Make a teacher self-governing"
+        note="Gives them a department of their own: they're its admin, set its budget and models, and their courses move in. They leave the department they taught in."
+      >
+        <form action={makeSelfGoverningAction} className="flex flex-wrap items-end gap-3">
+          <label className="flex min-w-0 flex-col gap-1">
+            <span className="text-sm font-bold">Their login ID or email</span>
+            <input name="who" required placeholder="jdoe or jdoe@byu.edu" className={`${inputStyles} w-72 max-w-full`} />
+          </label>
+          <Button variant="secondary">Make self-governing</Button>
+        </form>
+      </Panel>
     </>
   );
 }
 
-function DepartmentControlsRow({ department: d, controls: c, open }: { department: Department; controls: DepartmentControls; open: boolean }) {
+function DepartmentControlsRow({
+  department: d,
+  controls: c,
+  courses,
+  others,
+  open,
+}: {
+  department: Department;
+  controls: DepartmentControls;
+  courses: MovableCourse[];
+  others: Department[];
+  open: boolean;
+}) {
   const kind = KIND[d.kind];
   return (
     <details open={open} className="group rounded-panel border border-border bg-surface">
@@ -146,7 +189,59 @@ function DepartmentControlsRow({ department: d, controls: c, open }: { departmen
             </form>
           )}
         </section>
+
+        <MoveCourses department={d} courses={courses} others={others} />
       </div>
     </details>
+  );
+}
+
+/** Tick courses and move them to another department, by hand: launches leave them there. */
+function MoveCourses({ department: d, courses, others }: { department: Department; courses: MovableCourse[]; others: Department[] }) {
+  return (
+    <section aria-label={`${d.name}: courses`} className="flex flex-col gap-2">
+      <h3 className="text-sm font-bold">Courses</h3>
+      {courses.length === 0 ? (
+        <p className="text-sm text-muted">No courses yet.</p>
+      ) : (
+        <form action={moveCoursesAction} className="flex flex-col gap-3">
+          <input type="hidden" name="departmentId" value={d.id} />
+          <ul className="flex max-h-72 flex-col overflow-y-auto rounded-control border border-border">
+            {courses.map((course) => (
+              <li key={course.courseId} className="border-b border-border last:border-b-0">
+                <label className="flex items-start gap-3 px-3 py-2 hover:bg-subtle">
+                  <input type="checkbox" name="courseId" value={course.courseId} className="mt-1" />
+                  <span className="flex min-w-0 flex-col">
+                    <span className="text-sm font-medium">
+                      {course.code} · {course.title}
+                    </span>
+                    <span className="text-xs text-muted">
+                      {course.term}
+                      {course.teachers && ` · ${course.teachers}`}
+                    </span>
+                  </span>
+                </label>
+              </li>
+            ))}
+          </ul>
+          <span className="flex flex-wrap items-end gap-3">
+            <label className="flex min-w-0 flex-col gap-1">
+              <span className="text-sm font-bold">Move the ticked courses to</span>
+              <select name="to" required defaultValue="" className={`${inputStyles} w-72 max-w-full`}>
+                <option value="" disabled>
+                  Choose a department
+                </option>
+                {others.map((o) => (
+                  <option key={o.id} value={o.id}>
+                    {o.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <Button variant="secondary">Move</Button>
+          </span>
+        </form>
+      )}
+    </section>
   );
 }
