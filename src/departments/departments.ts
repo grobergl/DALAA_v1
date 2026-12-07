@@ -134,12 +134,13 @@ export async function createDepartment(
       [actor.institutionId, name, canvasValue(input.canvasAccountId), actor.userId],
     )
     .catch((e: unknown) => Promise.reject(friendly(e)));
+  await audit(db, "department_created", actor.userId, null, null, { departmentId: row.id, department: name, canvasAccountId: canvasValue(input.canvasAccountId) });
   // Courses already in that sub-account join now, not on their next launch.
-  if (row && input.canvasAccountId) await reresolveCourses(db, actor.institutionId);
+  if (input.canvasAccountId) await reresolveCourses(db, actor.institutionId);
   return row.id;
 }
 
-/** Super admins: rename a department or change its Canvas sub-account. */
+/** Super admins: rename a department or change its Canvas sub-account; a real change is audited. */
 export async function updateDepartment(
   db: Db,
   actor: Actor,
@@ -149,14 +150,27 @@ export async function updateDepartment(
   if (!can(actor).manageDepartments) throw new NotAllowedError();
   const name = input.name.trim();
   if (!name) throw new Error("Give the department a name");
+  const canvasAccountId = canvasValue(input.canvasAccountId);
+  const [before] = await db.query<{ name: string; canvas_account_id: string | null }>(
+    "select name, canvas_account_id from departments where id = $1 and institution_id = $2",
+    [departmentId, actor.institutionId],
+  );
+  if (!before) throw new NotAllowedError();
+  if (before.name === name && before.canvas_account_id === canvasAccountId) return;
   await db
     .query("update departments set name = $3, canvas_account_id = $4 where id = $1 and institution_id = $2", [
       departmentId,
       actor.institutionId,
       name,
-      canvasValue(input.canvasAccountId),
+      canvasAccountId,
     ])
     .catch((e: unknown) => Promise.reject(friendly(e)));
+  await audit(db, "department_changed", actor.userId, null, null, {
+    departmentId,
+    department: name,
+    before: { name: before.name, canvasAccountId: before.canvas_account_id },
+    after: { name, canvasAccountId },
+  });
   await reresolveCourses(db, actor.institutionId);
 }
 

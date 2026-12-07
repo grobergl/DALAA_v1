@@ -121,7 +121,7 @@ export function DepartmentRow({
         <section aria-label={`${d.name} admins`} className="flex flex-col gap-1">
           <h3 className="text-xs font-bold tracking-wide text-muted uppercase">Admins</h3>
           {admins.length === 0 ? (
-            <p className="text-sm text-muted">No admins yet. {superAdmin ? "Add one on Manage." : null}</p>
+            <p className="text-sm text-muted">No admins yet. {superAdmin ? <>Tick one on <Link href="/superuser/people" className="text-accent-text hover:underline">People</Link>.</> : null}</p>
           ) : (
             <ul className="flex flex-col divide-y divide-border">
               {admins.map((a) => (

@@ -9,7 +9,7 @@ import { getDepartment, listDepartments, type DepartmentCourse } from "@/departm
 import { sampleCounts } from "@/departments/samples";
 import { Panel } from "@/results/insights-charts";
 import { Notices } from "@/components/portal-notices";
-import { createDepartmentAction, removeSamplesAction } from "../actions";
+import { removeSamplesAction } from "../actions";
 import { DepartmentRow } from "./department-row";
 
 export const metadata: Metadata = { title: "All departments" };
@@ -70,7 +70,7 @@ export default async function AllDepartmentsPage({ searchParams }: PageProps<"/a
 
       {departments.length === 0 ? (
         <EmptyState title="No departments yet">
-          Add one below.
+          Add one on <Link href="/superuser/departments" className="text-accent-text hover:underline">Departments</Link> in the superuser portal.
         </EmptyState>
       ) : shown.length === 0 ? (
         <EmptyState title="Nothing matches that">Try part of a department, course, or teacher&apos;s name.</EmptyState>
@@ -89,22 +89,6 @@ export default async function AllDepartmentsPage({ searchParams }: PageProps<"/a
             />
           ))}
         </div>
-      )}
-
-      {access.manageDepartments && (
-        <Panel title="Add a department" note="The Canvas sub-account ID is the number in its address: …/accounts/118. Courses in it join on their own.">
-          <form action={createDepartmentAction} className="flex flex-wrap items-end gap-3">
-            <label className="flex min-w-0 flex-col gap-1">
-              <span className="text-sm font-bold">Name</span>
-              <input name="name" required placeholder="Marriott School of Business" className={`${inputStyles} w-72 max-w-full`} />
-            </label>
-            <label className="flex flex-col gap-1">
-              <span className="text-sm font-bold">Canvas sub-account ID (optional)</span>
-              <input name="canvasAccountId" inputMode="numeric" placeholder="118" className={`${inputStyles} w-40`} />
-            </label>
-            <Button>Add department</Button>
-          </form>
-        </Panel>
       )}
 
       {samples && sampleTotal > 0 && (

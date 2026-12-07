@@ -2,13 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { can } from "@/auth/access";
 import { requireDepartmentAdmin } from "@/auth/guards";
-import { Button, inputStyles, PageHeader } from "@/components/ui";
+import { PageHeader } from "@/components/ui";
 import { Notices } from "@/components/portal-notices";
 import { db } from "@/db/client";
 import { usd } from "@/ai/usage";
 import { departmentBudgets } from "@/departments/budget";
 import { Panel, StatTile } from "@/results/insights-charts";
-import { updateDepartmentAction } from "../../actions";
 import { BudgetBar } from "../../budget-bar";
 import { departmentFor } from "./panels";
 
@@ -71,21 +70,14 @@ export default async function DepartmentOverview({ params, searchParams }: PageP
         )}
       </Panel>
 
-      {can(actor).manageDepartments && (
-        <Panel title="Department details" note="Only the DALAA team changes these.">
-          <form action={updateDepartmentAction} className="flex flex-wrap items-end gap-3">
-            <input type="hidden" name="departmentId" value={dept.id} />
-            <label className="flex min-w-0 flex-col gap-1">
-              <span className="text-sm font-bold">Name</span>
-              <input name="name" required defaultValue={dept.name} className={`${inputStyles} w-72 max-w-full`} />
-            </label>
-            <label className="flex flex-col gap-1">
-              <span className="text-sm font-bold">Canvas sub-account ID</span>
-              <input name="canvasAccountId" inputMode="numeric" defaultValue={dept.canvasAccountId ?? ""} placeholder="None" className={`${inputStyles} w-40`} />
-            </label>
-            <Button variant="secondary">Save</Button>
-          </form>
-        </Panel>
+      {can(actor).superAdmin && (
+        <p className="text-sm text-muted">
+          Its name, Canvas sub-account, own keys and pause are on{" "}
+          <Link href={`/superuser/departments?open=${dept.id}`} className="text-accent-text hover:underline">
+            Departments
+          </Link>{" "}
+          in the superuser portal.
+        </p>
       )}
     </>
   );
