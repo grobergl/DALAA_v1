@@ -207,7 +207,8 @@ describe("budgets and models (D-056)", () => {
     await expect(setDepartmentModels(db, chair, other, { chat: null, grader: null })).rejects.toThrow(NotAllowedError);
     await expect(setDepartmentModels(db, prof, dept, { chat: null, grader: null })).rejects.toThrow(NotAllowedError);
 
-    await setDepartmentModels(db, chair, dept, { chat: "google/gemini-flash", grader: null });
+    // Cheaper than the default, so it needs the tick (models.test.ts).
+    await setDepartmentModels(db, chair, dept, { chat: "google/gemini-flash", grader: null }, { understood: true });
     expect(await dalaaModelIds(db, "chat", course)).toEqual(["google/gemini-flash", "openai/gpt-x"]);
     // Turned off by the DALAA team: the department is on DALAA's default.
     const [{ id }] = await db.query<{ id: string }>("select id from ai_models where model_id = 'google/gemini-flash'");

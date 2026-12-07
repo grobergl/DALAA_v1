@@ -79,7 +79,14 @@ export async function setModelsAction(form: FormData): Promise<void> {
   const actor = await requireDepartmentAdmin(id);
   await back(
     page(id, "models"),
-    () => setDepartmentModels(db(), actor, id, { chat: text(form, "chat") || null, grader: text(form, "grader") || null }),
+    () =>
+      setDepartmentModels(
+        db(),
+        actor,
+        id,
+        { chat: text(form, "chat") || null, grader: text(form, "grader") || null },
+        { understood: form.get("understood") === "on" },
+      ),
     "Models saved.",
   );
 }

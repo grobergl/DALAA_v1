@@ -39,6 +39,8 @@ export type ListedModel = {
   /** AI calls in the last 30 days, and departments that picked it: why it can't simply go. */
   calls30: number;
   pickedBy: number;
+  /** The DALAA team's warning to departments that pick it (D-057); null = none. */
+  caution: string | null;
 };
 
 export type TestDetail = { reply?: string; error?: string; seconds: number };
@@ -69,11 +71,12 @@ export async function listModels(db: Db): Promise<ListedModel[]> {
     test_detail: TestDetail | null;
     calls30: number;
     picked_by: number;
+    caution: string | null;
   }>(
     `select m.id, m.model_id, m.name, m.purpose, m.rank, m.enabled,
             m.in_per_m::text, m.out_per_m::text, m.cached_per_m::text, m.context_length,
             to_char(m.released_on, 'YYYY-MM-DD') as released_on, m.no_training, m.zero_retention,
-            m.test_status, m.test_at, m.test_detail,
+            m.test_status, m.test_at, m.test_detail, m.caution,
             (select count(*) from ai_calls c where c.model = m.model_id and c.created_at > now() - interval '30 days')::int as calls30,
             (select count(*) from departments d
               where (m.purpose = 'chat' and d.chat_model = m.model_id) or (m.purpose = 'grader' and d.grader_model = m.model_id))::int as picked_by
@@ -99,6 +102,7 @@ export async function listModels(db: Db): Promise<ListedModel[]> {
     testDetail: r.test_detail,
     calls30: r.calls30,
     pickedBy: r.picked_by,
+    caution: r.caution,
   }));
 }
 
@@ -115,6 +119,17 @@ export async function rankedModelIds(db: Db, purpose: Purpose): Promise<string[]
 export async function isEnabled(db: Db, modelId: string, purpose: Purpose): Promise<boolean> {
   const [row] = await db.query("select 1 from ai_models where model_id = $1 and purpose = $2 and enabled", [modelId, purpose]);
   return Boolean(row);
+}
+
+export const CAUTION_MAX = 300;
+
+/** Write a model's caution, or clear it with blank text. Departments that pick it see it and must tick to confirm. */
+export async function setCaution(db: Db, actor: Actor, id: string, caution: string): Promise<void> {
+  allow(actor);
+  const text = caution.trim().replace(/\s+/g, " ");
+  if (text.length > CAUTION_MAX) throw new Error(`Keep the caution under ${CAUTION_MAX} characters.`);
+  const rows = await db.query("update ai_models set caution = $2 where id::text = $1 returning id", [id, text === "" ? null : text]);
+  if (rows.length === 0) throw new Error("That model isn't in the list any more");
 }
 
 const prices = (m: CatalogModel) => [m.inPerM, m.outPerM, m.cachedPerM, m.contextLength, m.releasedOn, m.noTraining, m.zeroRetention];

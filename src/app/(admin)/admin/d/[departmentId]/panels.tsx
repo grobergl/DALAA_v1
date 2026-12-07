@@ -6,7 +6,7 @@ import { ViewAsButton } from "@/components/view-as-button";
 import { db } from "@/db/client";
 import type { Actor } from "@/db/scope";
 import { getDepartment, type DepartmentDetail, type Member, type MemberRole } from "@/departments/departments";
-import { addMemberAction, removeMemberAction, setModelsAction } from "./actions";
+import { addMemberAction, removeMemberAction } from "./actions";
 
 /**
  * The parts a department's admin-portal pages share (D-057). Not a page: each
@@ -93,59 +93,6 @@ export function AddPerson({ departmentId, label, placeholder }: { departmentId: 
         <input name="who" required placeholder={placeholder} className={`${inputStyles} w-72 max-w-full`} />
       </label>
       <Button variant="secondary">Add</Button>
-    </form>
-  );
-}
-
-type ModelOption = { model_id: string; name: string; in_per_m: string | null; out_per_m: string | null };
-
-const price = (v: string | null) => (v === null ? "?" : `$${Number(v).toFixed(2)}`);
-
-/**
- * The department's chat and grading models (D-056): its admins pick from the
- * models the DALAA team has turned on, or DALAA's default. A pick that's
- * since been turned off is said so; its courses are on the default meanwhile.
- */
-export function ModelPicks({
-  departmentId,
-  picks,
-  options,
-  defaults,
-}: {
-  departmentId: string;
-  picks: { chat: string | null; grader: string | null };
-  options: { chat: ModelOption[]; grader: ModelOption[] };
-  defaults: { chat: string; grader: string };
-}) {
-  const rows = [
-    { key: "chat", label: "Chat (what students talk to)" },
-    { key: "grader", label: "Grading and drafting" },
-  ] as const;
-  return (
-    <form action={setModelsAction} className="flex flex-col gap-3">
-      <input type="hidden" name="departmentId" value={departmentId} />
-      {rows.map(({ key, label }) => {
-        const pick = picks[key];
-        const off = pick !== null && !options[key].some((m) => m.model_id === pick);
-        const defaultName = options[key].find((m) => m.model_id === defaults[key])?.name ?? defaults[key];
-        return (
-          <label key={key} className="flex flex-col gap-1">
-            <span className="text-sm font-bold">{label}</span>
-            <select name={key} defaultValue={off ? "" : (pick ?? "")} className={`${inputStyles} max-w-full`}>
-              <option value="">DALAA&apos;s default ({defaultName})</option>
-              {options[key].map((m) => (
-                <option key={m.model_id} value={m.model_id}>
-                  {m.name} · in {price(m.in_per_m)} · out {price(m.out_per_m)}
-                </option>
-              ))}
-            </select>
-            {off && <span className="text-sm text-warn-text">Your pick, {pick}, was turned off by the DALAA team; using DALAA&apos;s default.</span>}
-          </label>
-        );
-      })}
-      <Button variant="secondary" className="self-start">
-        Save models
-      </Button>
     </form>
   );
 }

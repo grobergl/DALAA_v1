@@ -1,7 +1,7 @@
 "use server";
 
 import { requireSuperUser } from "@/auth/guards";
-import { addModel, listModels, refreshPrices, removeModel, setEnabled, setRank, testModel, type Purpose } from "@/ai/model-list";
+import { addModel, listModels, refreshPrices, removeModel, setCaution, setEnabled, setRank, testModel, type Purpose } from "@/ai/model-list";
 import { db } from "@/db/client";
 import { back } from "@/components/portal-back";
 
@@ -36,6 +36,13 @@ export async function setEnabledAction(form: FormData): Promise<void> {
   const actor = await requireSuperUser();
   const on = form.get("enabled") === "1";
   await back(await pageOf(text(form, "id")), () => setEnabled(db(), actor, text(form, "id"), on), on ? "Turned on." : "Turned off.");
+}
+
+/** Departments that pick a cautioned model see the caution and must tick to confirm (D-057). */
+export async function setCautionAction(form: FormData): Promise<void> {
+  const actor = await requireSuperUser();
+  const caution = text(form, "caution");
+  await back(await pageOf(text(form, "id")), () => setCaution(db(), actor, text(form, "id"), caution), caution ? "Caution saved." : "Caution cleared.");
 }
 
 export async function removeModelAction(form: FormData): Promise<void> {

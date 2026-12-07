@@ -6,7 +6,8 @@ import { db } from "@/db/client";
 import { currentDefaultModels } from "@/ai/models";
 import { pickableModels } from "@/departments/models";
 import { Panel } from "@/results/insights-charts";
-import { departmentFor, ModelPicks } from "../panels";
+import { ModelPicker } from "../model-picker";
+import { departmentFor } from "../panels";
 
 export const metadata: Metadata = { title: "Models" };
 
@@ -22,8 +23,8 @@ export default async function DepartmentModels({ params, searchParams }: PagePro
     <>
       <PageHeader title="Models" description={`Which of DALAA's models ${dept.name}'s courses use.`} />
       <Notices sp={sp} />
-      <Panel title="AI models" note="Prices are per million tokens, set by the AI providers.">
-        <ModelPicks
+      <Panel title="AI models" note="Prices are per million tokens, set by the AI providers. ⚠ marks a model the DALAA team warns about, or one cheaper than DALAA's default.">
+        <ModelPicker
           departmentId={dept.id}
           picks={{ chat: dept.chatModel, grader: dept.graderModel }}
           options={{ chat: chatModels, grader: graderModels }}

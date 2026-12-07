@@ -12,6 +12,7 @@ import {
   addModelAction,
   refreshPricesAction,
   removeModelAction,
+  setCautionAction,
   setEnabledAction,
   setRankAction,
   testModelAction,
@@ -91,7 +92,7 @@ export default async function ModelsPage({ searchParams }: PageProps<"/superuser
         key={purpose}
         models={models}
         purpose={purpose}
-        actions={{ rank: setRankAction, enabled: setEnabledAction, test: testModelAction, testShown: testShownAction, remove: removeModelAction }}
+        actions={{ rank: setRankAction, enabled: setEnabledAction, test: testModelAction, testShown: testShownAction, remove: removeModelAction, caution: setCautionAction }}
       />
 
       <div id="add" className="scroll-mt-6">
