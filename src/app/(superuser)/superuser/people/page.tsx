@@ -1,32 +1,32 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { listSuperAdmins } from "@/admin/team";
+import { requireSuperUser } from "@/auth/guards";
+import { Notices } from "@/components/portal-notices";
 import { Button, inputStyles, PageHeader } from "@/components/ui";
 import { db } from "@/db/client";
 import { Panel } from "@/results/insights-charts";
-import { requireSuperAdmin } from "../guard";
-import { Notices } from "../notices";
-import { addSuperAdminAction, removeSuperAdminAction } from "./actions";
+import { addSuperUserAction, removeSuperUserAction } from "./actions";
 
-export const metadata: Metadata = { title: "Team" };
+export const metadata: Metadata = { title: "People" };
 
 /**
- * The DALAA team (D-053): who is a super admin, and adding or removing one.
- * Department admins are added on their department's page.
+ * The DALAA team (D-053, D-057): who is a super user, and adding or removing
+ * one. Department admins are still added on their department's page.
  */
-export default async function TeamPage({ searchParams }: PageProps<"/admin/team">) {
-  const actor = await requireSuperAdmin();
+export default async function PeoplePage({ searchParams }: PageProps<"/superuser/people">) {
+  const actor = await requireSuperUser();
   const sp = await searchParams;
   const team = await listSuperAdmins(db(), actor);
 
   return (
     <>
       <PageHeader
-        title="Team"
-        description="Super admins see and change everything in DALAA admin. Department admins are added on their department's page."
+        title="People"
+        description="Super users see and change everything in DALAA. Department admins are added on their department's page in the admin portal."
       />
       <Notices sp={sp} />
-      <Panel title={`Super admins (${team.length})`}>
+      <Panel title={`Super users (${team.length})`}>
         <ul className="flex flex-col divide-y divide-border">
           {team.map((m) => (
             <li key={m.loginId} className="flex flex-wrap items-center justify-between gap-2 py-2">
@@ -38,7 +38,7 @@ export default async function TeamPage({ searchParams }: PageProps<"/admin/team"
               {m.loginId === actor.netId ? (
                 <span className="text-sm text-muted">You</span>
               ) : (
-                <form action={removeSuperAdminAction}>
+                <form action={removeSuperUserAction}>
                   <input type="hidden" name="loginId" value={m.loginId} />
                   <button className="text-sm text-danger hover:underline">Remove</button>
                 </form>
@@ -46,9 +46,9 @@ export default async function TeamPage({ searchParams }: PageProps<"/admin/team"
             </li>
           ))}
         </ul>
-        <form action={addSuperAdminAction} className="flex flex-wrap items-end gap-2 border-t border-border pt-3">
+        <form action={addSuperUserAction} className="flex flex-wrap items-end gap-2 border-t border-border pt-3">
           <label className="flex min-w-0 flex-col gap-1">
-            <span className="text-sm font-bold">Add a super admin</span>
+            <span className="text-sm font-bold">Add a super user</span>
             <input name="who" required type="email" placeholder="The email they'll sign in with" className={`${inputStyles} w-80 max-w-full`} />
           </label>
           <Button variant="secondary">Add</Button>

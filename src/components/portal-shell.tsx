@@ -9,8 +9,8 @@ import { PortalSidebar } from "./portal-sidebar";
 import { ViewAsBar } from "./view-as-bar";
 
 /**
- * The shell of DALAA's portals outside Canvas (the admin portal, and the
- * superuser portal to come), laid out like OpenRouter's dashboard: a top bar
+ * The shell of DALAA's portals outside Canvas (the admin portal and the
+ * superuser portal, D-057), laid out like OpenRouter's dashboard: a top bar
  * (logo, a switcher top left, the person's name and Sign out top right), a
  * left sidebar of grouped links, and a wide main column. The layout using it
  * still checks who may see the portal; the sidebar's links are never the
@@ -72,5 +72,17 @@ export function PortalShell({
       </div>
       <FeedbackButton />
     </>
+  );
+}
+
+/**
+ * The top bar's way across to the other portal. Only for super users: the
+ * layout decides whether to show it, and the other portal checks again.
+ */
+export function PortalSwitch({ to }: { to: "admin" | "superuser" }) {
+  return (
+    <Link href={`/${to}`} className="whitespace-nowrap text-accent-text hover:underline">
+      {to === "admin" ? "Admin portal" : "Superuser portal"}
+    </Link>
   );
 }

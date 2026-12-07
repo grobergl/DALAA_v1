@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { adminNav } from "@/app/(admin)/admin/nav";
+import { superuserNav } from "@/app/(superuser)/superuser/nav";
 import { currentPortalLink, PORTAL_ICONS, type PortalGroup } from "./portal-nav";
 
 const hrefs = (groups: PortalGroup[]) => groups.flatMap((g) => g.links.map((l) => l.href));
@@ -42,12 +43,11 @@ describe("currentPortalLink", () => {
 describe("adminNav", () => {
   it("gives super admins every admin page, in groups", () => {
     const groups = adminNav({ superAdmin: true, departmentCount: 0 });
-    expect(groups.map((g) => g.label)).toEqual(["DALAA", "DALAA team"]);
-    expect(hrefs(groups)).toEqual(["/admin", "/admin/departments", "/admin/models", "/admin/team", "/admin/settings"]);
+    expect(groups.map((g) => g.label)).toEqual(["DALAA"]);
+    expect(hrefs(groups)).toEqual(["/admin", "/admin/departments", "/admin/models"]);
     expect(currentPortalLink(groups, "/admin")).toBe("/admin");
     expect(currentPortalLink(groups, "/admin/courses")).toBe("/admin/departments");
     expect(currentPortalLink(groups, "/admin/teachers/t1")).toBe("/admin/departments");
-    expect(currentPortalLink(groups, "/admin/team")).toBe("/admin/team");
   });
 
   it("gives a department admin only their department, named for how many", () => {
@@ -62,5 +62,14 @@ describe("adminNav", () => {
         expect(PORTAL_ICONS).toContain(link.icon);
       }
     }
+  });
+});
+
+describe("superuserNav", () => {
+  it("links the DALAA team's pages, with known icons", () => {
+    const groups = superuserNav();
+    expect(hrefs(groups)).toEqual(["/superuser/people", "/superuser/settings"]);
+    expect(currentPortalLink(groups, "/superuser/people")).toBe("/superuser/people");
+    for (const link of groups.flatMap((g) => g.links)) expect(PORTAL_ICONS).toContain(link.icon);
   });
 });

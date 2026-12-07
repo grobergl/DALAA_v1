@@ -3,7 +3,7 @@
 import { requireActor } from "@/auth/current";
 import { addModel, listModels, refreshPrices, removeModel, setEnabled, setRank, testModel, type Purpose } from "@/ai/model-list";
 import { db } from "@/db/client";
-import { back } from "../back";
+import { back } from "@/components/portal-back";
 
 const PAGE = "/admin/models";
 const text = (form: FormData, key: string) => String(form.get(key) ?? "").trim();

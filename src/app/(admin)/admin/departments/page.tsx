@@ -8,7 +8,7 @@ import { db } from "@/db/client";
 import { coursesWithoutDepartment, getDepartment, listDepartments, type DepartmentCourse } from "@/departments/departments";
 import { sampleCounts } from "@/departments/samples";
 import { Panel } from "@/results/insights-charts";
-import { Notices } from "../notices";
+import { Notices } from "@/components/portal-notices";
 import { createDepartmentAction, removeSamplesAction } from "./actions";
 import { CourseBudgetForm } from "./budget-forms";
 import { CourseList, DepartmentRow } from "./department-row";

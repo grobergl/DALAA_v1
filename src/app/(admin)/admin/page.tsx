@@ -10,7 +10,7 @@ import { Button, inputStyles, PageHeader } from "@/components/ui";
 import { db } from "@/db/client";
 import { listDepartments } from "@/departments/departments";
 import { Panel, StatTile } from "@/results/insights-charts";
-import { superAdminOrDepartment } from "./guard";
+import { superUserOrDepartment } from "@/auth/guards";
 
 export const metadata: Metadata = { title: "Overview" };
 
@@ -27,7 +27,7 @@ const RECENT_DAYS = 14;
  * runs out, and a CSV of the same calls.
  */
 export default async function AdminOverviewPage({ searchParams }: PageProps<"/admin">) {
-  const actor = await superAdminOrDepartment();
+  const actor = await superUserOrDepartment();
   const sp = await searchParams;
   const period = readPeriod(sp.period);
   const departmentId = pick(sp.department);

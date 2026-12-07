@@ -6,8 +6,8 @@ import { defaultModels } from "@/ai/models";
 import { Button, inputStyles, PageHeader } from "@/components/ui";
 import { db } from "@/db/client";
 import { Panel } from "@/results/insights-charts";
-import { requireSuperAdmin } from "../guard";
-import { Notices } from "../notices";
+import { requireSuperUser } from "@/auth/guards";
+import { Notices } from "@/components/portal-notices";
 import {
   addModelAction,
   refreshPricesAction,
@@ -34,7 +34,7 @@ const PURPOSES: { purpose: Purpose; title: string; note: string }[] = [
  * for grading, switched at the top. Super admins only.
  */
 export default async function ModelsPage({ searchParams }: PageProps<"/admin/models">) {
-  await requireSuperAdmin();
+  await requireSuperUser();
   const sp = await searchParams;
   const purpose: Purpose = sp.for === "grader" ? "grader" : "chat";
   const { title, note } = PURPOSES.find((p) => p.purpose === purpose)!;

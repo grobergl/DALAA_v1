@@ -11,7 +11,7 @@ import { db } from "@/db/client";
 import { Panel, StatTile } from "@/results/insights-charts";
 import { ViewAsButton } from "@/components/view-as-button";
 import { grantCreditAction, ownKeyAction, pauseAction } from "../../actions";
-import { requireSuperAdmin } from "../../guard";
+import { requireSuperUser } from "@/auth/guards";
 
 export const metadata: Metadata = { title: "Teacher" };
 
@@ -19,7 +19,7 @@ const DAYS = 30;
 
 /** One teacher: how they pay, credit and its history, pause, their courses and spend. */
 export default async function AdminTeacherPage({ params, searchParams }: PageProps<"/admin/teachers/[userId]">) {
-  const actor = await requireSuperAdmin();
+  const actor = await requireSuperUser();
   const { userId } = await params;
   const sp = await searchParams;
   const teacher = await teacherForAdmin(db(), actor, userId);
