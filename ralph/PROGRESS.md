@@ -57,3 +57,11 @@ Running log for `ralph/PLAN.md` (admin and superuser portals overhaul, D-057,
 - Nothing changed in the local database. The code, migration and tests are done and pushed (`3e3952a`).
 - **Nathan:** run `npx tsx /tmp/ralph-t05/fix.mts`, which updates only the local `schema_migrations` row. Then run `DATABASE_URL='postgresql://postgres@127.0.0.1:54329/postgres?sslmode=disable' npm run migrate`, then check `/admin/departments` on :3001 at 1280 and 390: DALAA listed, no "No department" section.
 - T06 onward builds on T05's code, which is already on the branch. Their browser checks need this local migration first.
+
+## 2026-12-07 07:56 UTC · T06a A department's pages · done
+- Committed the previous pass's uncommitted T05 notes first (`d1bd83b`).
+- Split T06 into T06a (this) and T06b (switcher, `/admin` home, `/admin/all`, the other redirects, department-admin browser check).
+- New `src/app/(admin)/admin/d/[departmentId]/`: layout (guard + "You're acting as an admin of X" banner for super users who aren't its admin), Overview, Budget, Models, Teachers & courses, Admins, Changes, `actions.ts` and shared `panels.tsx`/`budget-forms.tsx` (moved). Every page, layout and action calls `requireDepartmentAdmin(` first; the guard scan now requires more than 6 files there, and I checked it fails when a guard comes second (then restored it). New `src/auth/guards.behaviour.test.ts`: an admin of A gets 404 for B. New `departmentChanges` query (`src/departments/budget.ts`) with a PGlite test.
+- The sidebar shows the department's pages from the address: `admin-sidebar.tsx` (client, `useParams`), via a new `sidebar` slot on `PortalShell`, since a layout can't see a child's params. `/admin/departments/<id>` redirects to `/admin/d/<id>`; moved actions left `departments/actions.ts`.
+- Browser check as a super user at 1280 and 390: all six pages load, the banner shows, the sidebar becomes a scrolling row on a phone, the old address redirects. The local database already had the DALAA department, so T05's migration seems to have been applied locally (Nathan?); T05 is still `[!]` for him to confirm. I added `ralph.admin` to the local allowlist for the check and removed it after. Not done: a department admin's browser check (in T06b).
+- lint, typecheck, 876 tests green.
