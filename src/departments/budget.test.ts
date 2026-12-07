@@ -189,7 +189,7 @@ describe("budgets and models (D-056)", () => {
     expect((await courseBudgetNotice(db, course)).budgeted).toBe(false);
     await setDepartmentBudget(db, chair, dept, { usd: 100, starts: null, ends: null, warnPct: 80, period: "term", hardStop: false });
     await spend(course, 85);
-    const { notices } = await courseNotices(db, prof, course, (n) => `$${n.toFixed(2)}`);
+    const { notices } = await courseNotices(db, prof, course);
     expect(notices.map((n) => n.id)).toEqual(["budget-department-warn"]);
     expect(notices[0].text).toContain("Ask chair");
     expect(notices[0].text).toContain("AI keeps working");

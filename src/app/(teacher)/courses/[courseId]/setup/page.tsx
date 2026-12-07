@@ -2,7 +2,6 @@ import { CheckCircle, Circle } from "@phosphor-icons/react/dist/ssr";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { listCourseActivities } from "@/activities/queries";
-import { courseCosts } from "@/ai/costs";
 import { AI_ONLY_EXPLAINED } from "@/content/guide-label";
 import { loadTaughtCourse } from "@/courses/load";
 import { setupPath } from "@/courses/setup-paths";
@@ -19,12 +18,7 @@ export const metadata: Metadata = { title: "Course setup" };
  */
 export default async function SetupTabPage({ params }: PageProps<"/courses/[courseId]/setup">) {
   const { actor, course } = await loadTaughtCourse((await params).courseId);
-  const [activities, fromLti, costs] = await Promise.all([
-    listCourseActivities(db(), actor, course.id),
-    isLtiCourse(db(), course.id),
-    courseCosts(db(), actor, course.id),
-  ]);
-  if (!costs) throw new Error("A course the teacher teaches has no costs");
+  const [activities, fromLti] = await Promise.all([listCourseActivities(db(), actor, course.id), isLtiCourse(db(), course.id)]);
   const connected = course.canvasLinked || fromLti;
 
   const steps = [
@@ -35,18 +29,6 @@ export default async function SetupTabPage({ params }: PageProps<"/courses/[cour
         ? "Linked: grades go to this course's Canvas gradebook."
         : "Click Study Chat in the Canvas course menu once, so DALAA links this course and its gradebook.",
       link: null,
-    },
-    {
-      done: costs.account.choseAt !== null || !costs.payer.mine,
-      title: "Choose how to pay for AI",
-      detail: !costs.payer.mine
-        ? `${costs.payer.name} pays for this course's AI.`
-        : costs.account.choseAt
-          ? costs.account.billing === "own_key"
-            ? "With your own OpenRouter key."
-            : "With DALAA credits."
-          : "DALAA credits for now; you can use your own OpenRouter key instead.",
-      link: { href: setupPath(course.id, "preferences"), label: "DALAA preferences" },
     },
     {
       done: activities.length > 0,
@@ -115,15 +97,15 @@ export default async function SetupTabPage({ params }: PageProps<"/courses/[cour
             <ul className="mt-1 flex list-[circle] flex-col gap-1 pl-5">
               <li>
                 <Link href={setupPath(course.id, "ai")} className="text-accent-text hover:underline">AI and usage</Link>: what
-                this course&apos;s AI costs, and how many messages a student may send each day.
+                this course&apos;s AI has used, and its department&apos;s budget.
               </li>
               <li>
                 <Link href={setupPath(course.id, "defaults")} className="text-accent-text hover:underline">Activity defaults</Link>:
-                what every new activity in this course starts with.
+                what every new activity in this course starts with, and how many messages a student may send each day.
               </li>
               <li>
                 <Link href={setupPath(course.id, "preferences")} className="text-accent-text hover:underline">DALAA preferences</Link>:
-                for all your courses: how you pay for AI, your weekly limit, Canvas, your account.
+                for all your courses: your Canvas connection and account.
               </li>
             </ul>
           </li>

@@ -164,36 +164,6 @@ export async function teacherForAdmin(
   };
 }
 
-export type Grant = { id: string; amountUsd: number; reason: string; grantedBy: string | null; at: Date };
-
-export async function listGrants(db: Db, actor: Actor, userId: string): Promise<Grant[]> {
-  requireAdmin(actor);
-  const rows = await db.query<{ id: string; amount_usd: string; reason: string; granted_by: string | null; created_at: Date }>(
-    `select g.id, g.amount_usd::text, g.reason, u.display_name as granted_by, g.created_at
-       from credit_grants g left join users u on u.id = g.granted_by
-      where g.user_id = $1 order by g.created_at desc`,
-    [userId],
-  );
-  return rows.map((r) => ({ id: r.id, amountUsd: Number(r.amount_usd), reason: r.reason, grantedBy: r.granted_by, at: r.created_at }));
-}
-
-export const MAX_GRANT_USD = 10_000;
-
-/** Adds credit (or takes it back, with a negative amount). Append-only; the reason is required. */
-export async function grantCredit(db: Db, actor: Actor, userId: string, amountUsd: number, reason: string): Promise<void> {
-  requireAdmin(actor);
-  if (!Number.isFinite(amountUsd) || amountUsd === 0 || Math.abs(amountUsd) > MAX_GRANT_USD) {
-    throw new Error(`Enter an amount between −$${MAX_GRANT_USD} and $${MAX_GRANT_USD}, not zero`);
-  }
-  if (reason.trim() === "") throw new Error("Say why, for the record");
-  await db.query("insert into credit_grants (user_id, amount_usd, reason, granted_by) values ($1, $2, $3, $4)", [
-    userId,
-    amountUsd.toFixed(6),
-    reason.trim(),
-    actor.userId,
-  ]);
-}
-
 /** Pauses a teacher's AI (every course they pay for), or resumes it with `reason` null. */
 export async function setPaused(db: Db, actor: Actor, userId: string, reason: string | null): Promise<void> {
   requireAdmin(actor);

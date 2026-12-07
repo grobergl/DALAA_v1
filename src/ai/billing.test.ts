@@ -3,7 +3,7 @@ import { MockLanguageModelV4 } from "ai/test";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { testDb } from "@/test/db";
 import type { Db } from "@/db/types";
-import { aiAccount, balance, NEW_ACCOUNT, payerFor, purposeLabel, spendBetween, warnings, weekWindow } from "./billing";
+import { aiAccount, balance, NEW_ACCOUNT, payerFor, purposeLabel, spendBetween, weekWindow } from "./billing";
 import { generateReply } from "./call";
 
 const usage = {
@@ -137,34 +137,6 @@ describe("weekWindow", () => {
     const { start, end } = weekWindow(new Date("2027-03-10T12:00:00Z"));
     expect(start.toISOString()).toBe("2027-03-08T07:00:00.000Z");
     expect(end.toISOString()).toBe("2027-03-15T06:00:00.000Z");
-  });
-});
-
-describe("warnings", () => {
-  const credit = (usd: number) => ({ usd, granted: 0, spent: 0, unknownCostCalls: 0 });
-  const acct = NEW_ACCOUNT("u");
-
-  it("warns a DALAA-credit teacher who's low, and louder when in debt", () => {
-    expect(warnings(acct, credit(5), 0)).toEqual([]);
-    expect(warnings(acct, credit(1.99), 0)).toEqual(["low"]);
-    expect(warnings(acct, credit(-0.01), 0)).toEqual(["negative"]);
-  });
-
-  it("doesn't call a teacher on their own key low on DALAA credit, only in debt", () => {
-    const own = { ...acct, billing: "own_key" as const, keyStatus: "ok" as const };
-    expect(warnings(own, credit(0), 0)).toEqual([]);
-    expect(warnings({ ...own, keyStatus: "failed" }, credit(-1), 0)).toEqual(["key-failed", "negative"]);
-  });
-
-  it("warns at the cap's warning share, then at the cap", () => {
-    const capped = { ...acct, weeklyCapUsd: 10, warnPct: 80 };
-    expect(warnings(capped, credit(50), 7.99)).toEqual([]);
-    expect(warnings(capped, credit(50), 8)).toEqual(["cap-warn"]);
-    expect(warnings(capped, credit(50), 10)).toEqual(["cap-over"]);
-  });
-
-  it("puts a pause first", () => {
-    expect(warnings({ ...acct, pausedAt: new Date(), pauseReason: "x" }, credit(1), 0)).toEqual(["paused", "low"]);
   });
 });
 

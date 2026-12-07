@@ -1,23 +1,23 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { aiAccount, balance, spendBetween, weekWindow } from "@/ai/billing";
+import { aiAccount, spendBetween, weekWindow } from "@/ai/billing";
 import { lastDays, spendSummary, usd } from "@/ai/usage";
-import { listGrants, MAX_GRANT_USD, teacherForAdmin } from "@/admin/accounts";
+import { teacherForAdmin } from "@/admin/accounts";
 import { LocalTime } from "@/components/local-time";
 import { SpendPanels } from "@/components/spend";
 import { Button, inputStyles, PageHeader } from "@/components/ui";
 import { db } from "@/db/client";
 import { Panel, StatTile } from "@/results/insights-charts";
 import { ViewAsButton } from "@/components/view-as-button";
-import { grantCreditAction, ownKeyAction, pauseAction } from "../actions";
+import { ownKeyAction, pauseAction } from "../actions";
 import { requireSuperUser } from "@/auth/guards";
 
 export const metadata: Metadata = { title: "Teacher" };
 
 const DAYS = 30;
 
-/** One teacher: how they pay, credit and its history, pause, their courses and spend. */
+/** One teacher: how they pay, own key, pause, their courses and spend (no credit, D-057). */
 export default async function AdminTeacherPage({ params, searchParams }: PageProps<"/superuser/teachers/[userId]">) {
   const actor = await requireSuperUser();
   const { userId } = await params;
@@ -26,11 +26,9 @@ export default async function AdminTeacherPage({ params, searchParams }: PagePro
   if (!teacher) notFound();
   const week = weekWindow(new Date());
   const month = lastDays(DAYS);
-  const [account, credit, weekUsd, grants, summary] = await Promise.all([
+  const [account, weekUsd, summary] = await Promise.all([
     aiAccount(db(), userId),
-    balance(db(), userId),
     spendBetween(db(), userId, week.start, new Date()),
-    listGrants(db(), actor, userId),
     spendSummary(db(), { payerId: userId }, month.from, month.to),
   ]);
 
@@ -58,32 +56,23 @@ export default async function AdminTeacherPage({ params, searchParams }: PagePro
         </p>
       )}
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatTile
-          label="DALAA credit"
-          value={usd(credit.usd)}
-          note={`${usd(credit.granted)} granted, ${usd(credit.spent)} used`}
-          tone={credit.usd < 0 ? "warn" : "plain"}
-        />
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
         <StatTile
           label="Pays with"
-          value={account.billing === "own_key" && teacher.ownKeyAllowed ? "Own key" : "DALAA credits"}
+          value={account.billing === "own_key" && teacher.ownKeyAllowed ? "Own key" : "DALAA"}
           note={
             account.billing === "own_key"
               ? account.keyStatus === "failed"
                 ? `Key …${account.keyLast4} failed: ${account.keyError}`
                 : `OpenRouter key …${account.keyLast4}`
-              : account.choseAt
-                ? "Chosen by the teacher"
-                : "Not chosen yet"
+              : "Their departments' budgets"
           }
           tone={account.keyStatus === "failed" ? "warn" : "plain"}
         />
         <StatTile
           label="This week"
           value={usd(weekUsd)}
-          note={account.weeklyCapUsd === null ? "No weekly cap" : `Cap ${usd(account.weeklyCapUsd)}, warns at ${account.warnPct}%`}
-          tone={account.weeklyCapUsd !== null && weekUsd >= account.weeklyCapUsd ? "warn" : "plain"}
+          note="Since Monday, Mountain time"
         />
         <StatTile
           label={`Last ${DAYS} days`}
@@ -105,74 +94,35 @@ export default async function AdminTeacherPage({ params, searchParams }: PagePro
         </form>
       </Panel>
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Panel title="Add credit" note="Logged with your name and the reason. A negative amount takes credit back.">
-          <form action={grantCreditAction} className="flex flex-col gap-3">
-            <input type="hidden" name="userId" value={userId} />
-            <label className="flex flex-col gap-1">
-              <span className="text-sm font-bold">Amount (US dollars)</span>
-              <input name="amount" required inputMode="decimal" placeholder="25.00" pattern="-?\$?[0-9,]*(\.[0-9]+)?" className={inputStyles} />
-            </label>
-            <label className="flex flex-col gap-1">
-              <span className="text-sm font-bold">Why</span>
-              <input name="reason" required placeholder="Winter 2027 pilot" className={inputStyles} />
-            </label>
-            <p className="text-sm text-muted">Up to {usd(MAX_GRANT_USD)} at a time.</p>
-            <div>
-              <Button>Add credit</Button>
-            </div>
-          </form>
-        </Panel>
-        <Panel
-          title={account.pausedAt ? "Turn AI back on" : "Pause AI"}
-          note={
-            account.pausedAt
-              ? <>Paused <LocalTime value={account.pausedAt} style="date" />. Students see that the AI is paused; teacher tools that use AI stop.</>
-              : "Only for emergencies (runaway use, a bad key). Every course this teacher pays for stops using AI until you turn it back on."
-          }
-        >
-          <form action={pauseAction} className="flex flex-col gap-3">
-            <input type="hidden" name="userId" value={userId} />
-            {account.pausedAt ? (
-              <>
-                <input type="hidden" name="resume" value="1" />
-                <div>
-                  <Button>Turn AI back on</Button>
-                </div>
-              </>
-            ) : (
-              <>
-                <label className="flex flex-col gap-1">
-                  <span className="text-sm font-bold">Why (the teacher sees this)</span>
-                  <input name="reason" required placeholder="Unusual use; we're looking into it" className={inputStyles} />
-                </label>
-                <div>
-                  <Button variant="danger">Pause AI</Button>
-                </div>
-              </>
-            )}
-          </form>
-        </Panel>
-      </div>
-
-      <Panel title="Credit history">
-        {grants.length === 0 ? (
-          <p className="text-muted">No credit yet.</p>
-        ) : (
-          <ul className="flex flex-col divide-y divide-border">
-            {grants.map((g) => (
-              <li key={g.id} className="flex flex-wrap items-baseline justify-between gap-x-4 py-2">
-                <span className="min-w-0">
-                  <span className={`font-bold tabular-nums ${g.amountUsd < 0 ? "text-warn-text" : ""}`}>{usd(g.amountUsd)}</span> · {g.reason}
-                </span>
-                <span className="text-sm text-muted">
-                  <LocalTime value={g.at} style="date" />
-                  {g.grantedBy && ` · ${g.grantedBy}`}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
+      <Panel
+        title={account.pausedAt ? "Turn AI back on" : "Pause AI"}
+        note={
+          account.pausedAt
+            ? <>Paused <LocalTime value={account.pausedAt} style="date" />. Students see that the AI is paused; teacher tools that use AI stop.</>
+            : "Only for emergencies (runaway use, a bad key). Every course this teacher pays for stops using AI until you turn it back on."
+        }
+      >
+        <form action={pauseAction} className="flex flex-col gap-3">
+          <input type="hidden" name="userId" value={userId} />
+          {account.pausedAt ? (
+            <>
+              <input type="hidden" name="resume" value="1" />
+              <div>
+                <Button>Turn AI back on</Button>
+              </div>
+            </>
+          ) : (
+            <>
+              <label className="flex flex-col gap-1">
+                <span className="text-sm font-bold">Why (the teacher sees this)</span>
+                <input name="reason" required placeholder="Unusual use; we're looking into it" className={inputStyles} />
+              </label>
+              <div>
+                <Button variant="danger">Pause AI</Button>
+              </div>
+            </>
+          )}
+        </form>
       </Panel>
 
       <Panel title="Courses">

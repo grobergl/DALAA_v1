@@ -1,19 +1,11 @@
 "use server";
 
-// A teacher's own page (credit, pause, own key): the DALAA team only (D-057).
+// A teacher's own page (pause, own key): the DALAA team only (D-057).
 
 import { requireSuperUser } from "@/auth/guards";
-import { grantCredit, setOwnKeyAllowed, setPaused } from "@/admin/accounts";
+import { setOwnKeyAllowed, setPaused } from "@/admin/accounts";
 import { db } from "@/db/client";
 import { back } from "@/components/portal-back";
-
-export async function grantCreditAction(form: FormData): Promise<void> {
-  const actor = await requireSuperUser();
-  const userId = String(form.get("userId"));
-  const amount = Number(String(form.get("amount") ?? "").replace(/[$,\s]/g, ""));
-  const reason = String(form.get("reason") ?? "");
-  await back(`/superuser/teachers/${userId}`, () => grantCredit(db(), actor, userId, amount, reason), amount < 0 ? "Credit taken back." : "Credit added.");
-}
 
 export async function pauseAction(form: FormData): Promise<void> {
   const actor = await requireSuperUser();

@@ -9,7 +9,7 @@ import { aiAccount } from "./billing";
 import { gatewayCost, generateReply, streamReply } from "./call";
 import { aiFor } from "./models";
 import { checkKey, keyProblem, statusOf, withFallback } from "./openrouter";
-import { decideLater, markKeyFailed, OWN_KEY_OFF, ownKey, recheckKey, saveOwnKey, setOwnModels, switchToDalaaCredits } from "./own-key";
+import { markKeyFailed, OWN_KEY_OFF, ownKey, recheckKey, saveOwnKey, setOwnModels, switchToDalaaCredits } from "./own-key";
 
 const KEY = "sk-or-v1-abcdefghijklmnop1234";
 const usage = {
@@ -122,13 +122,6 @@ describe("a teacher's own OpenRouter key", () => {
     expect(await aiAccount(db, prof.userId)).toMatchObject({ billing: "dalaa", keyLast4: null, chatModel: null });
     expect(await ownKey(db, prof.userId)).toBeNull();
     await expect(setOwnModels(db, prof, "anthropic/claude-sonnet-4.5", null)).rejects.toThrow(/own OpenRouter key/);
-  });
-
-  it("\"Decide later\" ends the first-launch step without choosing; choosing records when", async () => {
-    await decideLater(db, prof);
-    expect(await aiAccount(db, prof.userId)).toMatchObject({ billing: "dalaa", welcomedAt: expect.any(Date), choseAt: null });
-    await switchToDalaaCredits(db, prof);
-    expect((await aiAccount(db, prof.userId)).choseAt).toEqual(expect.any(Date));
   });
 
   it("refuses a model id that isn't OpenRouter's", async () => {

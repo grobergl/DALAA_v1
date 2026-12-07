@@ -3,26 +3,21 @@ import type { OpenRouterModel } from "@/ai/openrouter";
 import { Button, inputStyles } from "@/components/ui";
 import { ownModelsAction, recheckKeyAction, saveKeyAction, useDalaaAction } from "./actions";
 
-/** Where a form comes back to, and (first-launch step) where to go once chosen. */
-export type FormPlace = { returnTo: string; then?: string };
+/** Where a form comes back to. */
+export type FormPlace = { returnTo: string };
 
 export function PlaceFields({ place }: { place: FormPlace }) {
-  return (
-    <>
-      <input type="hidden" name="returnTo" value={place.returnTo} />
-      {place.then && <input type="hidden" name="then" value={place.then} />}
-    </>
-  );
+  return <input type="hidden" name="returnTo" value={place.returnTo} />;
 }
 
 /**
- * How the teacher pays for AI (D-049), in DALAA preferences (a course's Setup,
- * and /settings) and on the first-launch step: DALAA credits, or their own OpenRouter key. The key goes from this
- * form to the server and is never shown again, only its last 4 characters.
+ * How the teacher pays for AI, only when the DALAA team allowed their own key
+ * (D-053), in DALAA preferences (a course's Setup, and /settings): DALAA and
+ * their department, or their own OpenRouter key. The key goes from this form
+ * to the server and is never shown again, only its last 4 characters.
  */
-export function PayChoice({ place, account, balance }: { place: FormPlace; account: AiAccount; balance: string }) {
+export function PayChoice({ place, account }: { place: FormPlace; account: AiAccount }) {
   const own = account.billing === "own_key";
-  const welcome = place.then !== undefined;
   const hidden = <PlaceFields place={place} />;
   const keyForm = (
     <form action={saveKeyAction} className="flex flex-col gap-2">
@@ -48,14 +43,14 @@ export function PayChoice({ place, account, balance }: { place: FormPlace; accou
   return (
     <div className="grid gap-4 md:grid-cols-2">
       <section className={`flex flex-col gap-3 rounded-panel border p-4 ${own ? "border-border" : "border-accent bg-accent-soft/40"}`}>
-        <h4 className="font-bold">DALAA credits{!own && !welcome && <span className="ml-2 text-sm font-normal text-muted">(what you use now)</span>}</h4>
+        <h4 className="font-bold">Paid by DALAA{!own && <span className="ml-2 text-sm font-normal text-muted">(what you use now)</span>}</h4>
         <p className="text-sm">
-          The DALAA team adds credit to your account; each AI call takes what it cost, with nothing added on. Your balance: <b>{balance}</b>.
+          DALAA pays for your courses&apos; AI from each course&apos;s department budget, with DALAA&apos;s models. Nothing to set up.
         </p>
-        {(own || welcome) && (
+        {own && (
           <form action={useDalaaAction}>
             {hidden}
-            <Button variant={welcome ? "primary" : "secondary"}>{welcome ? "Use DALAA credits" : "Use DALAA credits instead"}</Button>
+            <Button variant="secondary">Let DALAA pay instead</Button>
           </form>
         )}
       </section>
@@ -65,7 +60,7 @@ export function PayChoice({ place, account, balance }: { place: FormPlace; accou
           <p className={`text-sm ${account.keyStatus === "failed" ? "font-bold text-danger" : ""}`}>
             Key ending <span translate="no">…{account.keyLast4}</span>:{" "}
             {account.keyStatus === "failed"
-              ? `stopped working (${account.keyError}). Until it's fixed, DALAA pays from your DALAA credit so your students aren't stuck.`
+              ? `stopped working (${account.keyError}). Until it's fixed, DALAA pays so your students aren't stuck.`
               : "working."}
           </p>
         )}

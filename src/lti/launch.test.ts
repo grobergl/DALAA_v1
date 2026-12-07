@@ -171,8 +171,8 @@ describe("LTI launch sign-in", () => {
     const members = await db.query("select role, status from course_members where course_id = $1", [course.id]);
     expect(members).toEqual([{ role: "instructor", status: "active" }]);
 
-    // The first time in from the course menu: the "Set up AI" step (D-049).
-    expect(await landsOn(res)).toBe(`/courses/${course.id}/setup/preferences?welcome=1`);
+    // Straight to the course: no first-launch payment step (D-057).
+    expect(await landsOn(res)).toBe(`/courses/${course.id}`);
     expect(signedInAs()).toBe(user.id);
     // Staff for that course without the allowlist (D-020), but not admin.
     expect(await loadActor(db, user.id)).toMatchObject({ isStaff: true, isAdmin: false });
@@ -311,14 +311,12 @@ describe("LTI launch sign-in", () => {
     expect(await subOf("ags.student")).toEqual([]);
     expect(await subOf("ags.renamed")).toEqual(["s-2"]);
   });
-  it("shows the \"Set up AI\" step until the teacher chooses or decides later, never when opening an activity", async () => {
+  it("sends a teacher who never chose how to pay straight to the course, every time (D-057)", async () => {
     const first = await launch({ roles: TEACHER, loginId: "fresh@example.edu", context: "ctx-welcome" });
     const [{ id: userId }] = await db.query<{ id: string }>("select id from users where external_id = 'fresh@example.edu'");
     const [{ course_id }] = await db.query<{ course_id: string }>("select course_id from course_members where user_id = $1", [userId]);
-    expect(await landsOn(first)).toBe(`/courses/${course_id}/setup/preferences?welcome=1`);
-    // Not chosen yet: it shows again.
-    expect(await landsOn(await launch({ roles: TEACHER, loginId: "fresh@example.edu", context: "ctx-welcome" }))).toMatch(/welcome=1$/);
-    await db.query("insert into ai_accounts (user_id, welcomed_at) values ($1, now())", [userId]);
+    expect(await landsOn(first)).toBe(`/courses/${course_id}`);
+    expect(await db.query("select 1 from ai_accounts where user_id = $1 and welcomed_at is not null", [userId])).toEqual([]);
     expect(await landsOn(await launch({ roles: TEACHER, loginId: "fresh@example.edu", context: "ctx-welcome" }))).toBe(`/courses/${course_id}`);
   });
 });

@@ -15,9 +15,6 @@ import { courseBudgets, departmentBudgets } from "@/departments/budget";
 /** The cap week starts Monday 00:00 here, the pilot school's time zone. */
 export const CAP_TIME_ZONE = "America/Denver";
 
-/** Below this DALAA-credit balance, the teacher is warned it's running low. */
-export const LOW_BALANCE_USD = 2;
-
 export type Billing = "dalaa" | "own_key";
 
 export type AiAccount = {
@@ -169,27 +166,6 @@ export async function spendBetween(db: Db, userId: string, start: Date, end: Dat
     [userId, start, end],
   );
   return Number(row.spent);
-}
-
-export type Warning = "paused" | "key-failed" | "negative" | "low" | "cap-over" | "cap-warn";
-
-/**
- * What the teacher should be told, most urgent first. Nothing here stops a
- * call except a pause, which staff set.
- */
-export function warnings(account: AiAccount, credit: Balance, weekSpend: number): Warning[] {
-  const out: Warning[] = [];
-  if (account.pausedAt) out.push("paused");
-  if (account.billing === "own_key" && account.keyStatus === "failed") out.push("key-failed");
-  // On their own key, DALAA credit only pays for fallbacks and dictation, so only a debt is worth saying.
-  if (credit.usd < 0) out.push("negative");
-  else if (account.billing === "dalaa" && credit.usd < LOW_BALANCE_USD) out.push("low");
-  const cap = account.weeklyCapUsd;
-  if (cap !== null) {
-    if (weekSpend >= cap) out.push("cap-over");
-    else if (weekSpend >= (cap * account.warnPct) / 100) out.push("cap-warn");
-  }
-  return out;
 }
 
 /** What each ledger purpose is called on teacher screens. */

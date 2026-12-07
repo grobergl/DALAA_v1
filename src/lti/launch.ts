@@ -19,7 +19,6 @@
  *   assignment and remembers its Canvas link.
  */
 
-import { setupPath } from "@/courses/setup-paths";
 import { studentHomePath, takePath } from "@/attempts/store";
 import { normalizeNetId } from "@/auth/admit";
 import { fillEmail } from "@/courses/students";
@@ -122,16 +121,9 @@ export async function signInFromLaunch(db: Db, claims: LaunchClaims): Promise<Si
       return { ok: true as const, userId, courseId, role, path: deepLinkPath(courseId, await startDeepLink(tx, claims, userId, courseId)) };
     }
     const activityId = await linkedActivity(tx, courseId, claims);
-    // A teacher's first time in from the course menu: the "Set up AI" step (D-049), once.
-    // A launch that names an activity (an assignment link) goes there instead; the step waits.
-    const welcome =
-      role === "instructor" && !(claims.custom[ACTIVITY_ID_FIELD] || fromLinkUri(claims.targetLinkUri)) &&
-      !(await tx.query<{ welcomed: boolean }>("select welcomed_at is not null as welcomed from ai_accounts where user_id = $1", [userId]))[0]?.welcomed;
     const path =
       role === "instructor"
-        ? welcome
-          ? setupPath(courseId, "preferences", { welcome: true })
-          : `/courses/${courseId}${activityId ? `/activities/${activityId}` : ""}`
+        ? `/courses/${courseId}${activityId ? `/activities/${activityId}` : ""}`
         : activityId
           ? takePath(activityId)
           : studentHomePath(courseId);

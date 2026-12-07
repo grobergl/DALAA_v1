@@ -122,7 +122,7 @@ describe("when AI stops for a course (D-057)", () => {
   it("tells the course's teachers when the hard stop cut AI off, and whom to ask, and it can't be hidden", async () => {
     await budget(10, true);
     await spend(12);
-    const { notices } = await courseNotices(db, prof, course, (n) => `$${n.toFixed(2)}`);
+    const { notices } = await courseNotices(db, prof, course);
     expect(notices).toHaveLength(1);
     expect(notices[0]).toMatchObject({ id: "budget-department-stopped", tone: "danger", dismissible: false });
     expect(notices[0].text).toContain("this month");
@@ -132,7 +132,7 @@ describe("when AI stops for a course (D-057)", () => {
 
   it("tells the course's teachers when the department is paused, with the reason", async () => {
     await pauseDepartment(db, root, dept, "Checking a bill");
-    const { notices } = await courseNotices(db, prof, course, (n) => `$${n.toFixed(2)}`);
+    const { notices } = await courseNotices(db, prof, course);
     // Most urgent first; the teacher's own credit notices (until T11 removes them) come after.
     expect(notices[0]).toMatchObject({ id: "department-paused", tone: "danger", dismissible: false });
     expect(notices[0].text).toContain("Checking a bill");
@@ -143,7 +143,7 @@ describe("when AI stops for a course (D-057)", () => {
     await setCourseDepartment(db, root, course, dala);
     await setDepartmentBudget(db, root, dala, { usd: 10, starts: null, ends: null, warnPct: 80, period: "week", hardStop: false });
     await spend(9);
-    const { notices } = await courseNotices(db, prof, course, (n) => `$${n.toFixed(2)}`);
+    const { notices } = await courseNotices(db, prof, course);
     expect(notices[0].text).toContain("The DALAA team's AI budget for this course");
     expect(notices[0].text).toContain("Ask the DALAA team");
     expect(notices[0].text).toContain("this week");
