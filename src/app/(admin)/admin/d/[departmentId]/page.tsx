@@ -8,7 +8,7 @@ import { db } from "@/db/client";
 import { usd } from "@/ai/usage";
 import { departmentBudgets } from "@/departments/budget";
 import { Panel, StatTile } from "@/results/insights-charts";
-import { BudgetBar, budgetRule, budgetWindow } from "../../budget-bar";
+import { BudgetBar, budgetRule, budgetWindow } from "@/components/budget-bar";
 import { departmentFor } from "./panels";
 
 export const metadata: Metadata = { title: "Department overview" };

@@ -4,7 +4,7 @@ import { readableLoginId } from "@/auth/readable-id";
 import { ViewAsButton } from "@/components/view-as-button";
 import type { Department, DepartmentCourse, Member } from "@/departments/departments";
 import { isSampleLogin } from "@/departments/samples";
-import { BudgetBar } from "../budget-bar";
+import { BudgetBar } from "@/components/budget-bar";
 
 /** "Sample" beside a sample department or person (samples.ts). */
 export function SampleChip() {

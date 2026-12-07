@@ -1,31 +1,16 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import { requireActor } from "@/auth/current";
-import { payForCourse, setDailyMessageLimit } from "@/ai/costs";
-import { setupPath } from "@/courses/setup-paths";
 import { db } from "@/db/client";
+import { adminPortalCode } from "@/departments/course-ai";
 
-/** "Use my account for this course": a co-teacher takes over paying for its AI. */
-export async function payForCourseAction(form: FormData): Promise<void> {
+/**
+ * "Open admin portal": a one-time link that starts the session in a new tab,
+ * outside Canvas's frame. Only for an admin of the course's department.
+ */
+export async function adminPortalLinkAction(courseId: string): Promise<{ href: string } | { error: string }> {
   const actor = await requireActor();
-  const courseId = String(form.get("courseId"));
-  await payForCourse(db(), actor, courseId);
-  revalidatePath(`/courses/${courseId}`, "layout");
-  redirect(`${setupPath(courseId, "ai")}?saved=payer`);
-}
-
-/** Messages each student may send in this course in 24 hours (empty = DALAA's default). */
-export async function dailyLimitAction(form: FormData): Promise<void> {
-  const actor = await requireActor();
-  const courseId = String(form.get("courseId"));
-  const raw = String(form.get("limit") ?? "").replace(/[,\s]/g, "");
-  let error: string | null = null;
-  try {
-    await setDailyMessageLimit(db(), actor, courseId, raw === "" ? null : Number(raw));
-  } catch (e) {
-    error = e instanceof Error ? e.message : "That didn't save";
-  }
-  redirect(`${setupPath(courseId, "ai")}?${error ? `error=${encodeURIComponent(error)}` : "saved=daily"}`);
+  const code = await adminPortalCode(db(), actor, courseId);
+  if (!code) return { error: "Only an admin of this course's department can open the admin portal." };
+  return { href: `/api/lti/open?code=${encodeURIComponent(code)}` };
 }

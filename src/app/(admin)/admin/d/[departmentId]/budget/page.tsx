@@ -6,7 +6,7 @@ import { db } from "@/db/client";
 import { usd } from "@/ai/usage";
 import { departmentBudgets } from "@/departments/budget";
 import { Panel } from "@/results/insights-charts";
-import { BudgetBar, budgetRule, budgetWindow } from "../../../budget-bar";
+import { BudgetBar, budgetRule, budgetWindow } from "@/components/budget-bar";
 import { CourseBudgetForm, DepartmentBudgetForm } from "../budget-forms";
 import { departmentFor } from "../panels";
 

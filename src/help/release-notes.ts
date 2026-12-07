@@ -12,6 +12,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
     date: "2026-12-07",
     changes: [
       "A department can now choose to stop AI when its budget is spent. If that happens to your course, a notice on every page says so and whom to ask; students see that the chat can't reply right now, and the message doesn't count against them. If the DALAA team pauses your department, you'll see that too, with the reason. Budgets that only warn still only warn.",
+      "Setup → AI and usage now only shows things: what your course's AI cost, your department's budget and who manages it. If you manage the department, \"Open admin portal\" opens it in a new tab, where budgets and AI models are changed. The daily message limit per student moved to Setup → Activity defaults.",
     ],
   },
   {
