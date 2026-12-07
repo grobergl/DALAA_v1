@@ -1,13 +1,13 @@
 /**
- * Budgets (D-056). A department's admins set its term budget and may give a
- * course its own limit inside it. Every course is in a department (D-057:
- * courses no other department takes are in the DALAA department); the
- * no-department branches below only cover a course whose department was
- * deleted. Warn only: nothing here ever stops a call (a pause by
- * hand does, src/ai/billing.ts). Spending is what DALAA paid
- * (`ai_calls.billed_to = 'dalaa'`) for the courses, on days (Denver time)
- * within the budget's dates; a call whose cost is unknown is counted as a
- * call and reported, never taken as free.
+ * Budgets (D-056, D-057). A department's admins set its budget, per week,
+ * month or term, and may give a course its own limit inside it, in the same
+ * period. Every course is in a department (D-057: courses no other
+ * department takes are in the DALAA department); the no-department branches
+ * below only cover a course whose department was deleted. Budgets warn; with
+ * the department's hard stop on, src/ai/billing.ts stops AI once one is
+ * spent. Spending is what DALAA paid (`ai_calls.billed_to = 'dalaa'`) for
+ * the courses, on days (Denver time) within the current window; a call whose
+ * cost is unknown is counted as a call and reported, never taken as free.
  */
 
 import { CAP_TIME_ZONE } from "@/ai/billing";
@@ -20,6 +20,9 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 export const DEFAULT_WARN_PCT = 80;
 
+export const BUDGET_PERIODS = ["week", "month", "term"] as const;
+export type BudgetPeriod = (typeof BUDGET_PERIODS)[number];
+
 export type BudgetState = "none" | "ok" | "warn" | "over";
 
 export type Budget = {
@@ -30,9 +33,15 @@ export type Budget = {
   pct: number | null;
   state: BudgetState;
   warnPct: number;
-  /** The budget's dates (YYYY-MM-DD); null when it runs from the start or without end. */
+  period: BudgetPeriod;
+  /** Whether AI stops for the courses once this is spent (the department's choice). */
+  hardStop: boolean;
+  /** The current window's first and last day (YYYY-MM-DD); null when a term runs from the start or without end. */
   from: string | null;
   to: string | null;
+  /** The stored term dates, whatever the period (what the form shows for Term). */
+  termStarts: string | null;
+  termEnds: string | null;
   /** Calls counted whose cost the provider didn't report. */
   unknownCostCalls: number;
 };
@@ -44,61 +53,118 @@ export function budgetState(limit: number | null, spent: number, warnPct: number
   return spent >= (limit * warnPct) / 100 ? "warn" : "ok";
 }
 
-function budget(limit: string | null, spent: string, unknown: number, warnPct: number | null, from: string | null, to: string | null): Budget {
-  const usd = limit === null ? null : Number(limit);
-  const out = Number(spent);
-  const warn = warnPct ?? DEFAULT_WARN_PCT;
-  return { limit: usd, spent: out, pct: usd === null ? null : out / usd, state: budgetState(usd, out, warn), warnPct: warn, from, to, unknownCostCalls: unknown };
+/**
+ * The current window's first and last day as SQL, for a row's period and
+ * term dates (column expressions), on the Denver day holding `now` (a
+ * timestamptz parameter): a week from Monday, a month from the 1st (Postgres
+ * weeks start on Monday), a term between its dates. The one place a window is
+ * worked out.
+ */
+function windowSql(period: string, starts: string, ends: string, now: string): { from: string; to: string } {
+  const local = `(${now}::timestamptz at time zone '${CAP_TIME_ZONE}')`;
+  return {
+    from: `case ${period} when 'week' then date_trunc('week', ${local})::date when 'month' then date_trunc('month', ${local})::date else ${starts} end`,
+    to: `case ${period} when 'week' then date_trunc('week', ${local})::date + 6
+                        when 'month' then (date_trunc('month', ${local}) + interval '1 month')::date - 1 else ${ends} end`,
+  };
 }
 
-/** Every department's budget, by id (one query). */
-export async function departmentBudgets(db: Db, departmentIds: readonly string[]): Promise<Map<string, Budget>> {
+/** A call's Denver day is inside a window whose ends may be open. */
+const inWindow = (call: string, from: string, to: string) =>
+  `(${from} is null or (${call}.created_at at time zone '${CAP_TIME_ZONE}')::date >= ${from})
+   and (${to} is null or (${call}.created_at at time zone '${CAP_TIME_ZONE}')::date <= ${to})`;
+
+type BudgetRow = {
+  id: string;
+  limit: string | null;
+  warn_pct: number | null;
+  period: BudgetPeriod;
+  hard_stop: boolean;
+  from: string | null;
+  to: string | null;
+  term_starts: string | null;
+  term_ends: string | null;
+  spent: string;
+  unknown: number;
+};
+
+function budget(r: BudgetRow): Budget {
+  const usd = r.limit === null ? null : Number(r.limit);
+  const out = Number(r.spent);
+  const warn = r.warn_pct ?? DEFAULT_WARN_PCT;
+  return {
+    limit: usd,
+    spent: out,
+    pct: usd === null ? null : out / usd,
+    state: budgetState(usd, out, warn),
+    warnPct: warn,
+    period: r.period,
+    hardStop: r.hard_stop,
+    from: r.from,
+    to: r.to,
+    termStarts: r.term_starts,
+    termEnds: r.term_ends,
+    unknownCostCalls: r.unknown,
+  };
+}
+
+/** Every department's budget in its current window, by id (one query). */
+export async function departmentBudgets(db: Db, departmentIds: readonly string[], now = new Date()): Promise<Map<string, Budget>> {
   if (departmentIds.length === 0) return new Map();
-  const rows = await db.query<{ id: string; limit: string | null; warn_pct: number; from: string | null; to: string | null; spent: string; unknown: number }>(
-    `select d.id, d.budget_usd::text as limit, d.warn_pct, d.budget_starts::text as from, d.budget_ends::text as to,
+  const w = windowSql("d.budget_period", "d.budget_starts", "d.budget_ends", "$2");
+  const rows = await db.query<BudgetRow>(
+    `with b as (
+       select d.id, d.budget_usd, d.warn_pct, d.budget_period, d.budget_hard_stop, d.budget_starts, d.budget_ends,
+              ${w.from} as starts, ${w.to} as ends
+         from departments d where d.id = any($1::uuid[]))
+     select b.id, b.budget_usd::text as limit, b.warn_pct, b.budget_period as period, b.budget_hard_stop as hard_stop,
+            b.starts::text as from, b.ends::text as to, b.budget_starts::text as term_starts, b.budget_ends::text as term_ends,
             coalesce(s.spent, 0)::text as spent, coalesce(s.unknown, 0)::int as unknown
-       from departments d
+       from b
        left join lateral (
          select sum(a.cost_usd) as spent, count(*) filter (where a.cost_usd is null and a.ok) as unknown
            from ai_calls a join courses c on c.id = a.course_id
-          where c.department_id = d.id and a.billed_to = 'dalaa'
-            and (d.budget_starts is null or (a.created_at at time zone '${CAP_TIME_ZONE}')::date >= d.budget_starts)
-            and (d.budget_ends is null or (a.created_at at time zone '${CAP_TIME_ZONE}')::date <= d.budget_ends)
-       ) s on true
-      where d.id = any($1::uuid[])`,
-    [departmentIds],
+          where c.department_id = b.id and a.billed_to = 'dalaa' and ${inWindow("a", "b.starts", "b.ends")}
+       ) s on true`,
+    [departmentIds, now],
   );
-  return new Map(rows.map((r) => [r.id, budget(r.limit, r.spent, r.unknown, r.warn_pct, r.from, r.to)]));
+  return new Map(rows.map((r) => [r.id, budget(r)]));
 }
 
 /**
  * Every course's own budget, by id: its own limit counted in its
- * department's dates (or, with no department, its own), or none.
+ * department's current window (or, with no department, its own term dates),
+ * or none. The hard stop is the department's.
  */
-export async function courseBudgets(db: Db, courseIds: readonly string[]): Promise<Map<string, Budget>> {
+export async function courseBudgets(db: Db, courseIds: readonly string[], now = new Date()): Promise<Map<string, Budget>> {
   if (courseIds.length === 0) return new Map();
-  const rows = await db.query<{ id: string; limit: string | null; warn_pct: number | null; from: string | null; to: string | null; spent: string; unknown: number }>(
-    `with b as (
+  const w = windowSql("p.period", "p.term_starts", "p.term_ends", "$2");
+  const rows = await db.query<BudgetRow>(
+    `with p as (
        select c.id, c.budget_usd,
               case when d.id is null then c.budget_warn_pct else d.warn_pct end as warn_pct,
-              case when d.id is null then c.budget_starts else d.budget_starts end as starts,
-              case when d.id is null then c.budget_ends else d.budget_ends end as ends
+              coalesce(d.budget_period, 'term') as period,
+              coalesce(d.budget_hard_stop, false) as hard_stop,
+              case when d.id is null then c.budget_starts else d.budget_starts end as term_starts,
+              case when d.id is null then c.budget_ends else d.budget_ends end as term_ends
          from courses c left join departments d on d.id = c.department_id
-        where c.id = any($1::uuid[]))
-     select b.id, b.budget_usd::text as limit, b.warn_pct, b.starts::text as from, b.ends::text as to,
+        where c.id = any($1::uuid[])),
+     b as (select p.*, ${w.from} as starts, ${w.to} as ends from p)
+     select b.id, b.budget_usd::text as limit, b.warn_pct, b.period, b.hard_stop,
+            b.starts::text as from, b.ends::text as to, b.term_starts::text as term_starts, b.term_ends::text as term_ends,
             coalesce(sum(a.cost_usd), 0)::text as spent,
             (count(a.id) filter (where a.cost_usd is null and a.ok))::int as unknown
        from b
-       left join ai_calls a on a.course_id = b.id and a.billed_to = 'dalaa'
-            and (b.starts is null or (a.created_at at time zone '${CAP_TIME_ZONE}')::date >= b.starts)
-            and (b.ends is null or (a.created_at at time zone '${CAP_TIME_ZONE}')::date <= b.ends)
-      group by b.id, b.budget_usd, b.warn_pct, b.starts, b.ends`,
-    [courseIds],
+       left join ai_calls a on a.course_id = b.id and a.billed_to = 'dalaa' and ${inWindow("a", "b.starts", "b.ends")}
+      group by b.id, b.budget_usd, b.warn_pct, b.period, b.hard_stop, b.starts, b.ends, b.term_starts, b.term_ends`,
+    [courseIds, now],
   );
-  return new Map(rows.map((r) => [r.id, budget(r.limit, r.spent, r.unknown, r.warn_pct, r.from, r.to)]));
+  return new Map(rows.map((r) => [r.id, budget(r)]));
 }
 
 export type BudgetInput = { usd: number | null; starts: string | null; ends: string | null; warnPct: number | null };
+/** A department's budget also has its period and whether AI stops once it's spent. */
+export type DepartmentBudgetInput = BudgetInput & { period: BudgetPeriod; hardStop: boolean };
 
 function check(input: BudgetInput): BudgetInput {
   if (input.usd !== null && !(Number.isFinite(input.usd) && input.usd > 0)) throw new Error("A budget is a dollar amount above zero, or blank for none");
@@ -111,25 +177,34 @@ function check(input: BudgetInput): BudgetInput {
   return { ...input, usd: input.usd === null ? null : Math.round(input.usd * 100) / 100 };
 }
 
-/** A department's term budget: its admins', or a super admin's (D-056). Logged. */
-export async function setDepartmentBudget(db: Db, actor: Actor, departmentId: string, input: BudgetInput): Promise<void> {
+function checkDepartment(input: DepartmentBudgetInput): DepartmentBudgetInput {
+  if (!(BUDGET_PERIODS as readonly string[]).includes(input.period)) throw new Error("Pick a week, a month or a term");
+  if (input.hardStop && input.usd === null) throw new Error("Set a budget amount before turning on the stop");
+  return { ...input, ...check(input) };
+}
+
+/**
+ * A department's budget: its admins', or a super user's (D-056, D-057).
+ * The term dates are kept whatever the period, so switching back to Term
+ * finds them. Logged.
+ */
+export async function setDepartmentBudget(db: Db, actor: Actor, departmentId: string, input: DepartmentBudgetInput): Promise<void> {
   if (!UUID.test(departmentId) || !can(actor).manageDepartment(departmentId)) throw new NotAllowedError();
-  const next = check(input);
+  const next = checkDepartment(input);
   await db.transaction(async (tx) => {
-    const [before] = await tx.query<{ usd: string | null; starts: string | null; ends: string | null; warn_pct: number }>(
-      `select budget_usd::text as usd, budget_starts::text as starts, budget_ends::text as ends, warn_pct
+    const [before] = await tx.query<{ usd: string | null; starts: string | null; ends: string | null; warn_pct: number; period: string; hard_stop: boolean }>(
+      `select budget_usd::text as usd, budget_starts::text as starts, budget_ends::text as ends, warn_pct,
+              budget_period as period, budget_hard_stop as hard_stop
          from departments where id = $1 and institution_id = $2 for update`,
       [departmentId, actor.institutionId],
     );
     if (!before) throw new NotAllowedError();
-    await tx.query("update departments set budget_usd = $2, budget_starts = $3, budget_ends = $4, warn_pct = $5 where id = $1", [
-      departmentId,
-      next.usd,
-      next.starts,
-      next.ends,
-      next.warnPct ?? DEFAULT_WARN_PCT,
-    ]);
-    await logChange(tx, actor, { departmentId }, "department_budget", before, next);
+    await tx.query(
+      "update departments set budget_usd = $2, budget_starts = $3, budget_ends = $4, warn_pct = $5, budget_period = $6, budget_hard_stop = $7 where id = $1",
+      [departmentId, next.usd, next.starts, next.ends, next.warnPct ?? DEFAULT_WARN_PCT, next.period, next.hardStop],
+    );
+    const { hard_stop, ...was } = before;
+    await logChange(tx, actor, { departmentId }, "department_budget", { ...was, hardStop: hard_stop }, next);
   });
 }
 

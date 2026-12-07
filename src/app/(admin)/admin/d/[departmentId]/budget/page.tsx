@@ -6,7 +6,7 @@ import { db } from "@/db/client";
 import { usd } from "@/ai/usage";
 import { departmentBudgets } from "@/departments/budget";
 import { Panel } from "@/results/insights-charts";
-import { BudgetBar } from "../../../budget-bar";
+import { BudgetBar, budgetRule, budgetWindow } from "../../../budget-bar";
 import { CourseBudgetForm, DepartmentBudgetForm } from "../budget-forms";
 import { departmentFor } from "../panels";
 
@@ -22,15 +22,15 @@ export default async function DepartmentBudget({ params, searchParams }: PagePro
 
   return (
     <>
-      <PageHeader title="Budget" description={`What ${dept.name} will spend on AI this term. Every change is in Changes.`} />
+      <PageHeader title="Budget" description={`What ${dept.name} may spend on AI each week, month or term. Every change is in Changes.`} />
       <Notices sp={sp} />
-      <Panel title="Department budget" note="Warn only: when it's near or over, your teachers and you see a notice; AI keeps working.">
+      <Panel title="Department budget" note={budgetRule(budget)}>
         <div className="flex flex-col gap-4">
           <BudgetBar budget={budget} label={`${dept.name} budget`} />
           <DepartmentBudgetForm departmentId={dept.id} budget={budget} />
         </div>
       </Panel>
-      <Panel title="Course limits" note="A course can have its own limit inside the department's budget, in the same dates. Blank means no limit of its own.">
+      <Panel title="Course limits" note={`A course can have its own limit inside the department's budget, counted ${budgetWindow(budget)} too${budget.hardStop ? ", and AI stops for it once that's spent" : ""}. Blank means no limit of its own.`}>
         {dept.courses.length === 0 ? (
           <p className="text-muted">No courses yet.</p>
         ) : (

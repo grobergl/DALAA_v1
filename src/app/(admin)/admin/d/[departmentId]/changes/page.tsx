@@ -14,11 +14,13 @@ const WHAT: Record<BudgetChange["what"], string> = {
   department_models: "Models",
 };
 
-const FIELD: Record<string, string> = { usd: "amount", starts: "starts", ends: "ends", warnPct: "warn at", chat: "chat", grader: "grading" };
+const FIELD: Record<string, string> = { usd: "amount", starts: "starts", ends: "ends", warnPct: "warn at", period: "per", hardStop: "stop AI when spent", chat: "chat", grader: "grading" };
 
 /** A change in words: each field that changed, "before → after". */
 function describe(change: BudgetChange): string {
-  const shown = (v: unknown) => (v === null || v === undefined || v === "" ? "none" : String(v));
+  // The table stores amounts as text ("250.00"); the form saves numbers (250). Both read "250".
+  const shown = (v: unknown) =>
+    v === null || v === undefined || v === "" ? "none" : v === true ? "on" : v === false ? "off" : typeof v === "string" && /^\d+\.\d+$/.test(v) ? String(Number(v)) : String(v);
   // The "before" side is read from the table, so its warning level is `warn_pct`.
   const was = (key: string) => shown(change.before[key] ?? change.before[key === "warnPct" ? "warn_pct" : key]);
   const parts = Object.keys(change.after)

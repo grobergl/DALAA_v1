@@ -8,7 +8,7 @@ import { db } from "@/db/client";
 import { usd } from "@/ai/usage";
 import { departmentBudgets } from "@/departments/budget";
 import { Panel, StatTile } from "@/results/insights-charts";
-import { BudgetBar } from "../../budget-bar";
+import { BudgetBar, budgetRule, budgetWindow } from "../../budget-bar";
 import { departmentFor } from "./panels";
 
 export const metadata: Metadata = { title: "Department overview" };
@@ -35,12 +35,12 @@ export default async function DepartmentOverview({ params, searchParams }: PageP
       <Notices sp={sp} />
 
       <div className="grid gap-4 sm:grid-cols-3">
-        <StatTile label="Spent this term" value={usd(budget.spent)} note={budget.limit === null ? "No budget set" : `of ${usd(budget.limit)}`} tone={budget.state === "warn" || budget.state === "over" ? "warn" : "plain"} />
+        <StatTile label={`Spent ${budgetWindow(budget)}`} value={usd(budget.spent)} note={budget.limit === null ? "No budget set" : `of ${usd(budget.limit)}`} tone={budget.state === "warn" || budget.state === "over" ? "warn" : "plain"} />
         <StatTile label="Courses" value={dept.courses.length} />
         <StatTile label="Teachers added by hand" value={dept.teachers.length} />
       </div>
 
-      <Panel title="AI budget" note="Warn only: when it's near or over, your teachers and you see a notice; AI keeps working.">
+      <Panel title="AI budget" note={budgetRule(budget)}>
         <div className="flex flex-col gap-3">
           <BudgetBar budget={budget} label={`${dept.name} budget`} />
           {budget.unknownCostCalls > 0 && (
@@ -52,7 +52,7 @@ export default async function DepartmentOverview({ params, searchParams }: PageP
         </div>
       </Panel>
 
-      <Panel title="Spending by course" note="What DALAA paid for each course's AI in the budget's dates.">
+      <Panel title="Spending by course" note={`What DALAA paid for each course's AI ${budgetWindow(budget)}.`}>
         {bySpend.length === 0 ? (
           <p className="text-muted">No courses yet. They appear when a teacher here opens DALAA from a course in Canvas.</p>
         ) : (

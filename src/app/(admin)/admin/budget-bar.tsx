@@ -8,6 +8,18 @@ function day(iso: string): string {
   return new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 }
 
+/** "this week", "this month" or "this term": the window a budget counts. */
+export function budgetWindow(b: Budget): string {
+  return `this ${b.period}`;
+}
+
+/** What happens as a department's budget runs out, for the panel that shows it. */
+export function budgetRule(b: Budget): string {
+  return b.hardStop
+    ? "Hard stop: once it's spent, AI stops for this department's courses until the budget resets or is raised."
+    : "Warn only: when it's near or over, your teachers and you see a notice; AI keeps working.";
+}
+
 /** The budget's dates as one phrase, or null when it has none. */
 export function budgetDates(b: Budget): string | null {
   if (b.from && b.to) return `${day(b.from)} – ${day(b.to)}`;
@@ -19,7 +31,7 @@ export function budgetDates(b: Budget): string | null {
 /**
  * Spent of a budget (D-056): a bar tinted by where it stands (warn from the
  * warning level, over at 100%), or what's been spent when there's no limit.
- * Warn only: the bar never means anything stopped.
+ * The bar itself never stops anything; see `budgetRule`.
  */
 export function BudgetBar({
   budget,

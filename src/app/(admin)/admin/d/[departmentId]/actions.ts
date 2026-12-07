@@ -3,7 +3,7 @@
 import { db } from "@/db/client";
 import { requireDepartmentAdmin } from "@/auth/guards";
 import { back } from "@/components/portal-back";
-import { setCourseBudget, setDepartmentBudget, type BudgetInput } from "@/departments/budget";
+import { setCourseBudget, setDepartmentBudget, type BudgetInput, type BudgetPeriod } from "@/departments/budget";
 import { addMember, removeMember, setCourseDepartment } from "@/departments/departments";
 import { setDepartmentModels } from "@/departments/models";
 
@@ -63,7 +63,9 @@ function budgetInput(form: FormData): BudgetInput {
 export async function setDepartmentBudgetAction(form: FormData): Promise<void> {
   const id = String(form.get("departmentId") ?? "");
   const actor = await requireDepartmentAdmin(id);
-  await back(page(id, "budget"), () => setDepartmentBudget(db(), actor, id, budgetInput(form)), "Budget saved.");
+  // An unknown period is passed on as is, so the domain check refuses it.
+  const input = { ...budgetInput(form), period: text(form, "period") as BudgetPeriod, hardStop: form.get("hardStop") === "on" };
+  await back(page(id, "budget"), () => setDepartmentBudget(db(), actor, id, input), "Budget saved.");
 }
 
 export async function setCourseBudgetAction(form: FormData): Promise<void> {
