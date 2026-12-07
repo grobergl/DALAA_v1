@@ -14,7 +14,7 @@
 import { can } from "@/auth/access";
 import type { Actor } from "@/db/scope";
 import type { Db } from "@/db/types";
-import { NotAllowedError } from "./departments";
+import { dalaDepartment, NotAllowedError } from "./departments";
 
 export const SAMPLE_DEPARTMENT = "Sample: %";
 export const SAMPLE_LOGIN = "sample.%@example.edu";
@@ -39,7 +39,7 @@ export async function sampleCounts(db: Db): Promise<SampleCounts> {
 /**
  * Deletes every sample row: their courses (and what hangs off them), the
  * departments (their members go with them; a real course someone moved into
- * one is just left without a department), then the sample people nothing
+ * one goes to the DALAA department), then the sample people nothing
  * else refers to. No check of who's asking: `removeSampleData` is the one
  * people reach, and the tests' fresh databases call this directly.
  */
@@ -47,6 +47,11 @@ export async function deleteSamples(db: Db): Promise<void> {
   await db.transaction(async (tx) => {
     await tx.query("delete from ai_calls where purpose = 'sample'");
     await tx.query("delete from courses where canvas_course_id like $1", [SAMPLE_COURSE]);
+    await tx.query(
+      `update courses c set department_id = ${dalaDepartment("c.institution_id")}
+        where c.department_id in (select id from departments where name like $1)`,
+      [SAMPLE_DEPARTMENT],
+    );
     await tx.query("delete from departments where name like $1", [SAMPLE_DEPARTMENT]);
     await tx.query("delete from staff_allowlist where external_id like $1 and not is_admin", [SAMPLE_LOGIN]);
     await tx.query(

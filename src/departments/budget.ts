@@ -1,7 +1,9 @@
 /**
  * Budgets (D-056). A department's admins set its term budget and may give a
- * course its own limit inside it; super admins set the budget of a course
- * with no department. Warn only: nothing here ever stops a call (a pause by
+ * course its own limit inside it. Every course is in a department (D-057:
+ * courses no other department takes are in the DALAA department); the
+ * no-department branches below only cover a course whose department was
+ * deleted. Warn only: nothing here ever stops a call (a pause by
  * hand does, src/ai/billing.ts). Spending is what DALAA paid
  * (`ai_calls.billed_to = 'dalaa'`) for the courses, on days (Denver time)
  * within the budget's dates; a call whose cost is unknown is counted as a

@@ -22,6 +22,7 @@ describe("departments", () => {
   let db: Db;
   let inst: string;
   let root: Actor;
+  let dala: string;
 
   const person = async (externalId: string, opts: { admin?: boolean; staff?: boolean } = {}): Promise<Actor> => {
     const [{ id }] = await db.query<{ id: string }>(
@@ -49,6 +50,7 @@ describe("departments", () => {
     db = await testDb();
     [{ id: inst }] = await db.query<{ id: string }>("select id from institutions");
     root = await person("root@dalaa.test", { admin: true });
+    [{ id: dala }] = await db.query<{ id: string }>("select id from departments where kind = 'dala'");
   });
 
   it("reads Canvas's unfilled $Variable as no value", () => {
@@ -64,9 +66,9 @@ describe("departments", () => {
     const business = await createDepartment(db, root, { name: "Business", canvasAccountId: "118" });
     await resolveCourseDepartment(db, course, "118");
     expect(await departmentOf(course)).toEqual({ department_id: business, department_set_by: "auto" });
-    // A sub-account with no department: no department.
+    // A sub-account with no department, and a teacher in none: the DALAA department.
     await resolveCourseDepartment(db, course, "999");
-    expect(await departmentOf(course)).toEqual({ department_id: null, department_set_by: null });
+    expect(await departmentOf(course)).toEqual({ department_id: dala, department_set_by: "auto" });
   });
 
   it("puts existing courses in a department as soon as it names their sub-account", async () => {
@@ -89,11 +91,11 @@ describe("departments", () => {
     expect((await departmentOf(course)).department_id).toBe(history);
 
     await removeMember(db, root, history, prof.userId, "teacher");
-    expect(await departmentOf(course)).toEqual({ department_id: null, department_set_by: "admin" });
+    expect(await departmentOf(course)).toEqual({ department_id: dala, department_set_by: "admin" });
     // A later launch doesn't put it back, even from a matching sub-account.
     await updateDepartment(db, root, history, { name: "History", canvasAccountId: "7" });
     await resolveCourseDepartment(db, course, "7");
-    expect((await departmentOf(course)).department_id).toBeNull();
+    expect((await departmentOf(course)).department_id).toBe(dala);
     // Adding them back by hand brings their courses back.
     await updateDepartment(db, root, history, { name: "History", canvasAccountId: null });
     await addMember(db, root, history, "prof", "teacher");
@@ -115,6 +117,46 @@ describe("departments", () => {
     await resolveCourseDepartment(db, course, "118");
     expect(await departmentOf(course)).toEqual({ department_id: law, department_set_by: "admin" });
     expect(business).not.toBe(law);
+    // Taken out by hand: into the DALAA department, and a launch leaves it there.
+    await setCourseDepartment(db, root, course, null);
+    await resolveCourseDepartment(db, course, "118");
+    expect(await departmentOf(course)).toEqual({ department_id: dala, department_set_by: "admin" });
+  });
+
+  it("moves every course in no department into the DALAA department, keeping its own limit", async () => {
+    const old = await testDb({ before: "20261207073854" });
+    const [{ id: i }] = await old.query<{ id: string }>("select id from institutions");
+    const [{ id: u }] = await old.query<{ id: string }>(
+      "insert into users (institution_id, external_id, display_name) values ($1, 'p', 'P') returning id",
+      [i],
+    );
+    await old.query(
+      `insert into courses (institution_id, code, title, term, created_by, budget_usd, department_set_by)
+       values ($1, 'A', 'A', 'W', $2, 40, null), ($1, 'B', 'B', 'W', $2, null, 'admin')`,
+      [i, u],
+    );
+    await old.migrateRest();
+    expect(await old.query("select 1 from courses where department_id is null")).toEqual([]);
+    expect(
+      await old.query(
+        "select c.code, d.kind, c.budget_usd::text as usd, c.department_set_by as by from courses c join departments d on d.id = c.department_id where c.created_by = $1 order by c.code", [u],
+      ),
+    ).toEqual([
+      { code: "A", kind: "dala", usd: "40.00", by: null },
+      { code: "B", kind: "dala", usd: null, by: "admin" },
+    ]);
+  });
+
+  it("has one DALAA department per institution, including institutions added later", async () => {
+    expect(await db.query("select name, kind from departments")).toEqual([{ name: "DALAA", kind: "dala" }]);
+    const [{ id: other }] = await db.query<{ id: string }>("insert into institutions (slug, name) values ('uvu', 'UVU') returning id");
+    expect(await db.query("select name from departments where institution_id = $1 and kind = 'dala'", [other])).toEqual([{ name: "DALAA" }]);
+    await expect(
+      db.query("insert into departments (institution_id, name, kind) values ($1, 'Second', 'dala')", [inst]),
+    ).rejects.toThrow();
+    await expect(db.query("insert into departments (institution_id, name, kind) values ($1, 'Odd', 'other')", [inst])).rejects.toThrow();
+    // Super users manage it; it's listed like any other.
+    expect((await listDepartments(db, root)).map((d) => [d.name, d.kind])).toEqual([["DALAA", "dala"]]);
   });
 
   it("lets a department's admins manage only their own department", async () => {
@@ -130,7 +172,7 @@ describe("departments", () => {
     expect(can(chair).manageDepartment(business)).toBe(true);
     expect(can(chair).manageDepartment(law)).toBe(false);
     expect((await listDepartments(db, chair)).map((d) => d.name)).toEqual(["Business"]);
-    expect((await listDepartments(db, root)).map((d) => d.name)).toEqual(["Business", "Law"]);
+    expect((await listDepartments(db, root)).map((d) => d.name)).toEqual(["Business", "DALAA", "Law"]);
 
     expect(await addMember(db, chair, business, "prof", "teacher")).toMatchObject({ ok: true });
     await expect(addMember(db, chair, law, "other", "teacher")).rejects.toThrow(NotAllowedError);

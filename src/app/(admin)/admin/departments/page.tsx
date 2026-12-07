@@ -5,13 +5,12 @@ import { can } from "@/auth/access";
 import { requireActor } from "@/auth/current";
 import { Button, EmptyState, inputStyles, PageHeader } from "@/components/ui";
 import { db } from "@/db/client";
-import { coursesWithoutDepartment, getDepartment, listDepartments, type DepartmentCourse } from "@/departments/departments";
+import { getDepartment, listDepartments, type DepartmentCourse } from "@/departments/departments";
 import { sampleCounts } from "@/departments/samples";
 import { Panel } from "@/results/insights-charts";
 import { Notices } from "@/components/portal-notices";
 import { createDepartmentAction, removeSamplesAction } from "./actions";
-import { CourseBudgetForm } from "./budget-forms";
-import { CourseList, DepartmentRow } from "./department-row";
+import { DepartmentRow } from "./department-row";
 
 export const metadata: Metadata = { title: "Departments" };
 
@@ -21,8 +20,9 @@ const courseMatches = (q: string, c: DepartmentCourse) => has(q, c.title, c.code
 /**
  * Departments (D-053, D-056; Nathan 2026-12-04). Each department opens to
  * show its admins and its courses with their teachers, and its budget bar.
- * A department's admins set its budget and models on its page ("Manage");
- * super admins set the budgets of courses with no department, here.
+ * A department's admins set its budget and models on its page ("Manage").
+ * Every course is in one (D-057): courses no other department takes are in
+ * the DALAA department, run by the DALAA team.
  */
 export default async function DepartmentsPage({ searchParams }: PageProps<"/admin/departments">) {
   const actor = await requireActor();
@@ -30,9 +30,8 @@ export default async function DepartmentsPage({ searchParams }: PageProps<"/admi
   const sp = await searchParams;
   const q = String(sp.q ?? "").trim().toLowerCase();
   const departments = await listDepartments(db(), actor);
-  const [details, loose, samples, models] = await Promise.all([
+  const [details, samples, models] = await Promise.all([
     Promise.all(departments.map((d) => getDepartment(db(), actor, d.id))),
-    coursesWithoutDepartment(db(), actor),
     access.superAdmin ? sampleCounts(db()) : Promise.resolve(null),
     listModels(db()),
   ]);
@@ -47,7 +46,6 @@ export default async function DepartmentsPage({ searchParams }: PageProps<"/admi
     if (!whole && courses.length === 0) return [];
     return [{ department: d, admins: detail.admins, courses }];
   });
-  const noDepartment = q ? loose.filter((c) => courseMatches(q, c)) : loose;
   const sampleTotal = samples ? samples.departments + samples.people + samples.courses : 0;
 
   return (
@@ -56,7 +54,7 @@ export default async function DepartmentsPage({ searchParams }: PageProps<"/admi
         title={access.superAdmin ? "Departments" : shown.length === 1 ? "Your department" : "Your departments"}
         description={
           access.superAdmin
-            ? "Each department sets its own AI budget and models. Open one to see its admins, courses and teachers. Courses with no department are at the bottom; you set their budgets."
+            ? "Each department sets its own AI budget and models. Open one to see its admins, courses and teachers. Courses no other department takes are in the DALAA department, which the DALAA team runs."
             : "Set your department's AI budget and models on Manage. Open it to see its courses and teachers."
         }
       />
@@ -73,11 +71,11 @@ export default async function DepartmentsPage({ searchParams }: PageProps<"/admi
         )}
       </form>
 
-      {departments.length === 0 && loose.length === 0 ? (
+      {departments.length === 0 ? (
         <EmptyState title="No departments yet">
           {access.superAdmin ? "Add one below." : "You aren't an admin of any department yet. Ask the DALAA team."}
         </EmptyState>
-      ) : shown.length === 0 && noDepartment.length === 0 ? (
+      ) : shown.length === 0 ? (
         <EmptyState title="Nothing matches that">Try part of a department, course, or teacher&apos;s name.</EmptyState>
       ) : (
         <div className="flex flex-col gap-3">
@@ -94,31 +92,6 @@ export default async function DepartmentsPage({ searchParams }: PageProps<"/admi
             />
           ))}
         </div>
-      )}
-
-      {access.superAdmin && noDepartment.length > 0 && (
-        <section aria-labelledby="no-department" className="flex flex-col gap-2">
-          <h2 id="no-department" className="text-lg font-bold">
-            No department <span className="font-normal text-muted">· {noDepartment.length}</span>
-          </h2>
-          <p className="text-sm text-muted">
-            These courses aren&apos;t in a department yet, so no department admin looks after them. You set their budgets. Warn only:
-            nothing stops at a budget.
-          </p>
-          <div className="rounded-panel border border-border bg-surface px-4">
-            <CourseList
-              courses={noDepartment}
-              extra={(c) => (
-                <details className="text-sm">
-                  <summary className="cursor-pointer text-accent-text">{c.budget.limit === null ? "Set a budget" : "Change its budget"}</summary>
-                  <div className="pt-2">
-                    <CourseBudgetForm courseId={c.courseId} budget={c.budget} ownDates back="/admin/departments" />
-                  </div>
-                </details>
-              )}
-            />
-          </div>
-        </section>
       )}
 
       {access.manageDepartments && (

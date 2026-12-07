@@ -14,10 +14,9 @@ export function SampleChip() {
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /**
- * A department's or the "No department" courses (D-056): each with its
- * teachers (linking to their page), students, and its own budget when it has
- * one. `extra` adds something under a course, like the budget form for a
- * course with no department.
+ * A department's courses (D-056): each with its teachers (linking to their
+ * page), students, and its own budget when it has one. `extra` adds
+ * something under a course.
  */
 export function CourseList({
   courses,

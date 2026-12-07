@@ -32,7 +32,7 @@ describe("the sample departments (Nathan, 2026-12-04)", () => {
 
   it("come from the migration, every row marked, with admins, teachers and a teacher in no department", async () => {
     expect(await sampleCounts(db)).toEqual({ departments: 3, people: 10, courses: 7 });
-    const departments = await listDepartments(db, root);
+    const departments = (await listDepartments(db, root)).filter((d) => d.kind !== "dala");
     expect(departments.every((d) => d.sample && isSampleDepartment(d.name))).toBe(true);
     expect(departments.every((d) => d.adminNames.length === 1 && d.adminNames[0].startsWith("Sample · "))).toBe(true);
     expect(departments.map((d) => [d.name, d.teachers])).toEqual([
@@ -47,6 +47,10 @@ describe("the sample departments (Nathan, 2026-12-04)", () => {
     expect(await db.query("select 1 from staff_allowlist where external_id like 'sample.%' and is_admin")).toEqual([]);
     const teachers = await listTeachers(db, root, weekWindow(new Date()));
     expect(teachers.filter((t) => t.departments.length === 0).map((t) => t.name)).toEqual(["Sample · Olivia Brown"]);
+    // Her course, in no department of its own, is in the DALAA department (D-057), with its own limit kept.
+    expect(
+      await db.query("select d.kind, c.budget_usd::text as usd from courses c join departments d on d.id = c.department_id where c.canvas_course_id = 'sample-9007'"),
+    ).toEqual([{ kind: "dala", usd: "100.00" }]);
     // Their made-up spending is marked, so removing them takes it too.
     const spending = await db.query<{ purpose: string; sample: boolean }>(
       "select distinct a.purpose, c.canvas_course_id like 'sample-%' as sample from ai_calls a join courses c on c.id = a.course_id",
@@ -59,7 +63,7 @@ describe("the sample departments (Nathan, 2026-12-04)", () => {
     const prof = await person("prof");
     const course = (await createCourse(db, prof, { creationKey: randomUUID(), code: "ECON 110", title: "E", term: "W", students: [] })).courseId;
     await addMember(db, root, real, "prof", "teacher");
-    // A real course someone moved into a sample department stays, just without a department.
+    // A real course someone moved into a sample department stays, in the DALAA department.
     const [sample] = await db.query<{ id: string }>("select id from departments where name like 'Sample: %' limit 1");
     const moved = (await createCourse(db, prof, { creationKey: randomUUID(), code: "ECON 380", title: "B", term: "W", students: [] })).courseId;
     await setCourseDepartment(db, root, moved, sample.id);
@@ -69,11 +73,12 @@ describe("the sample departments (Nathan, 2026-12-04)", () => {
 
     expect(await sampleCounts(db)).toEqual({ departments: 0, people: 0, courses: 0 });
     expect(await db.query("select 1 from ai_calls where purpose = 'sample'")).toEqual([]);
-    expect((await listDepartments(db, root)).map((d) => d.name)).toEqual(["Economics"]);
+    expect((await listDepartments(db, root)).map((d) => d.name)).toEqual(["DALAA", "Economics"]);
+    const [{ id: dala }] = await db.query<{ id: string }>("select id from departments where kind = 'dala'");
     const left = await db.query<{ id: string; department_id: string | null }>("select id, department_id from courses order by code");
     expect(left).toEqual([
       { id: course, department_id: real },
-      { id: moved, department_id: null },
+      { id: moved, department_id: dala },
     ]);
     expect(await db.query("select 1 from staff_allowlist where external_id like 'sample.%'")).toEqual([]);
     // Removing twice is harmless.
